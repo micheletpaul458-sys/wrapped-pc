@@ -1,0 +1,128 @@
+name: Release
+
+# A version tag builds the files and prepares a DRAFT release.
+# A manual run only builds the files.
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+
+jobs:
+  check:
+    name: Look for a build script
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      ready: ${{ steps.look.outputs.ready }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: look
+        run: |
+          if [ -f packaging/build.py ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No packaging/build.py yet: nothing was built or published."
+          fi
+
+  build:
+    name: Build (${{ matrix.label }})
+    needs: check
+    if: needs.check.outputs.ready == 'true'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            label: windows
+          - os: macos-latest
+            label: macos
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies
+        run: |
+          if [ -f requirements.txt ]; then python -m pip install -r requirements.txt; fi
+          if [ -f requirements-dev.txt ]; then python -m pip install -r requirements-dev.txt; fi
+          python -m pip install pytest
+
+      - name: Run tests
+        env:
+          PYTHONPATH: src
+        run: python -m pytest
+
+      - name: Build
+        env:
+          APP_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'dev' }}
+        run: python packaging/build.py
+
+      - name: Check the files
+        env:
+          LABEL: ${{ matrix.label }}
+        run: |
+          shopt -s nullglob
+          files=(dist/release/*.exe dist/release/*.zip dist/release/*.dmg dist/release/*.pkg)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "::error::The build left no .exe, .zip, .dmg or .pkg in dist/release/."
+            exit 1
+          fi
+          for file in "${files[@]}"; do
+            case "$(basename "$file")" in
+              *"$LABEL"*) echo "$file" ;;
+              *) echo "::error::$file must have '$LABEL' in its name."; exit 1 ;;
+            esac
+          done
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: build-${{ matrix.label }}
+          path: |
+            dist/release/*.exe
+            dist/release/*.zip
+            dist/release/*.dmg
+            dist/release/*.pkg
+          if-no-files-found: error
+
+  draft:
+    name: Draft release
+    needs: build
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: build-*
+          path: files
+          merge-multiple: true
+
+      - name: Create the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cd files
+          sha256sum ./* > ../SHA256SUMS.txt
+          mv ../SHA256SUMS.txt .
+          gh release create "$TAG" --draft --verify-tag --title "$TAG" --generate-notes ./*

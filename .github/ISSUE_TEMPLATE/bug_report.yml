@@ -1,0 +1,72 @@
+name: Bug report
+description: Something does not work as expected / Quelque chose ne fonctionne pas
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        You can write in English or French. **Do not post personal data** (history, user name, folder paths, screenshots of your own year).
+        For a security or privacy problem, read `SECURITY.md` first and do not describe it here.
+
+        *Tu peux écrire en français ou en anglais. **Ne publie aucune donnée personnelle** (historique, nom d'utilisateur, chemins de dossiers, captures de ta propre année).*
+        *Pour un problème de sécurité ou de confidentialité, lis d'abord `SECURITY.md` et ne le décris pas ici.*
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: "What you saw, and what you expected. / Ce que tu as vu, et ce que tu attendais."
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: "How can we see the problem too? / Comment reproduire le problème ?"
+      placeholder: |
+        1.
+        2.
+        3.
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      description: "Your operating system. / Ton système."
+      options:
+        - Windows
+        - macOS
+    validations:
+      required: true
+  - type: input
+    id: system-version
+    attributes:
+      label: System version
+      description: "For example Windows 11 or macOS 15. / Par exemple Windows 11 ou macOS 15."
+  - type: input
+    id: app-version
+    attributes:
+      label: Application version
+      description: "Release number or commit. / Numéro de version ou commit."
+    validations:
+      required: true
+  - type: dropdown
+    id: language
+    attributes:
+      label: Application language
+      description: "The language in use when it happened. / La langue utilisée à ce moment-là."
+      options:
+        - English
+        - Français
+  - type: textarea
+    id: details
+    attributes:
+      label: Error message or screenshot
+      description: "Remove personal data first. / Retire d'abord les données personnelles."
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy check
+      options:
+        - label: "I removed all personal data. / J'ai retiré toute donnée personnelle."
+          required: true

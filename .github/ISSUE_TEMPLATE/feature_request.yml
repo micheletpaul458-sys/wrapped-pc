@@ -1,0 +1,38 @@
+name: Idea
+description: Suggest an idea or an improvement / Proposer une idée ou une amélioration
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        You can write in English or French. An idea may be discussed without being adopted.
+
+        *Tu peux écrire en français ou en anglais. Une idée peut être discutée sans être retenue.*
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+      description: "What would you like to see or do? / Qu'aimerais-tu voir ou faire ?"
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it would help
+      description: "What does it bring, and to whom? / Qu'est-ce que cela apporte, et à qui ?"
+    validations:
+      required: true
+  - type: textarea
+    id: data
+    attributes:
+      label: Data needed
+      description: "What would the application have to read on the computer? Everything must stay local. / Que faudrait-il lire sur l'ordinateur ? Tout doit rester en local."
+  - type: dropdown
+    id: system
+    attributes:
+      label: Systems concerned
+      description: "Where should it work? / Où cela doit-il fonctionner ?"
+      options:
+        - Windows and macOS
+        - Windows only
+        - macOS only

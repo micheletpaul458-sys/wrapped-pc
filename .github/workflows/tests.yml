@@ -1,0 +1,59 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Look for tests
+        id: look
+        run: |
+          if [ -n "$(find tests -name 'test_*.py' -print)" ]; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No tests yet: nothing was tested."
+          fi
+
+      - uses: actions/setup-python@v7
+        if: steps.look.outputs.found == 'true'
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies
+        if: steps.look.outputs.found == 'true'
+        run: |
+          if [ -f requirements.txt ]; then python -m pip install -r requirements.txt; fi
+          if [ -f requirements-dev.txt ]; then python -m pip install -r requirements-dev.txt; fi
+          python -m pip install pytest
+
+      - name: Run tests
+        if: steps.look.outputs.found == 'true'
+        env:
+          PYTHONPATH: src
+        run: python -m pytest
