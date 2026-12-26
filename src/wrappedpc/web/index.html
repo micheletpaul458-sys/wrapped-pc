@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wrapped PC 2026</title>
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-screen="wait">
+<canvas id="stage" role="img" aria-label=""></canvas>
+<div id="live" class="sr" aria-live="polite"></div>
+
+<header>
+  <div id="bars" aria-hidden="true"></div>
+  <span id="badge" data-t="demo.badge" hidden></span>
+  <div id="lang" role="group"><button type="button" data-lang="fr" lang="fr" aria-label="Français">FR</button><button type="button" data-lang="en" lang="en" aria-label="English">EN</button></div>
+</header>
+
+<main>
+  <section id="setup" hidden>
+    <form>
+      <div class="list">
+      <h1 data-t="setup.title" tabindex="-1"></h1>
+      <p data-t="setup.lead"></p>
+      <fieldset>
+        <legend data-t="setup.folders"></legend>
+        <div id="folders" class="chips"></div>
+        <div id="typed" hidden><label for="path" data-t="setup.typed"></label><div class="row"><input id="path" type="text" autocomplete="off" spellcheck="false"><button type="button" id="typedOk" data-t="setup.typedOk"></button></div></div>
+        <p class="note" data-t="setup.foldersNote"></p>
+      </fieldset>
+      <fieldset>
+        <legend data-t="setup.browsers"></legend>
+        <div id="browsers" class="chips"></div>
+        <p class="note" data-t="setup.browsersNote"></p>
+      </fieldset>
+      </div>
+      <p id="setupError" class="error" role="alert"></p>
+      <div class="row go"><button type="submit" class="main" data-t="setup.start"></button><button type="button" id="demo" data-t="setup.demo"></button></div>
+    </form>
+  </section>
+
+  <section id="scan" hidden><button type="button" id="cancel" data-t="scan.cancel"></button></section>
+
+  <section id="notice" hidden>
+    <div><h1 id="noticeTitle" tabindex="-1"></h1><ul id="problems"></ul><p id="noticeText"></p>
+    <div class="row"><button type="button" class="main" id="noticeGo" data-t="notice.continue"></button><button type="button" id="noticeBack" data-t="notice.back"></button></div></div>
+  </section>
+
+  <section id="share" hidden>
+    <div class="text">
+      <h1 data-t="share.title" tabindex="-1"></h1>
+      <p data-t="share.lead"></p>
+      <label id="siteRow" class="check"><input type="checkbox" id="showSite"><span id="siteLabel"></span></label>
+      <div class="row"><button type="button" class="main" id="save" data-t="share.save"></button></div>
+      <p id="saveState" role="status"></p>
+      <div class="row quiet"><button type="button" id="again" data-t="nav.restart"></button><button type="button" id="quit" data-t="nav.quit"></button></div>
+    </div>
+    <canvas id="preview" width="1080" height="1920" role="img"></canvas>
+  </section>
+</main>
+
+<section id="quiz" hidden><h2 id="quizTitle"></h2><p id="quizSaid"></p><div id="choices"></div></section>
+
+<nav id="nav" hidden>
+  <button type="button" id="skip" data-t="nav.skip"></button>
+  <button type="button" id="prev"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4 7 12l8 8"/></svg></button>
+  <button type="button" id="pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-pause" d="M8 5v14M16 5v14"/><path class="i-play" d="M8 5l11 7-11 7z"/></svg></button>
+  <button type="button" id="next"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 4 8 8-8 8"/></svg></button>
+</nav>
+<script type="module" src="app.js"></script>
+</body>
+</html>

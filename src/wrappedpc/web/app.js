@@ -1,0 +1,280 @@
+import {t, num, setLang, getLang} from './i18n.js';
+import {INK, WHITE, PAL, SOFT, ease, clamp, ramp, fit, setFont, text, trail, setDetail, getDetail} from './art.js';
+import {burst} from './motion.js';
+import {buildCards, drawSummary, FACE_PAL} from './cards.js';
+
+const $ = id => document.getElementById(id);
+const token = location.hash.slice(1);
+history.replaceState(null, '', '/');
+const api = async (action, body = {}) => {
+  const r = await fetch(`/api/${action}`, {method: 'POST', headers: {'X-Token': token}, body: body instanceof Blob ? body : JSON.stringify(body)});
+  if (!r.ok) throw new Error(action);
+  return r.json();
+};
+
+const ENTER = 1.7;          // seconds for the other screens to unfold
+const SWAP = .75;           // seconds for the previous card to leave
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const stage = $('stage'), x = stage.getContext('2d');
+let screen = 'wait', boot = null, data = null, cards = [], index = 0, notice = null;
+let started = performance.now(), clock = 0, last = performance.now(), paused = false, dirty = true;
+let answered = null, snapshot = null, swapStart = 0, direction = 1, scanCount = 0, scanShown = 0, scanPhase = 'files', scanId = 0, quality = 1, slow = 0;
+
+// ---------- drawing
+function place() {                       // a 1920x1080 scene centred in the window, whatever its shape
+  const k = Math.min(stage.width / 1920, stage.height / 1080);
+  x.setTransform(k, 0, 0, k, (stage.width - 1920 * k) / 2, (stage.height - 1080 * k) / 2);
+}
+function clear() { x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = INK; x.fillRect(0, 0, stage.width, stage.height); }
+function resize() {
+  const d = Math.min(2, devicePixelRatio || 1) * quality, w = Math.round(innerWidth * d), h = Math.round(innerHeight * d);
+  if (stage.width !== w || stage.height !== h) { stage.width = w; stage.height = h; dirty = true; }
+}
+const SCENES = {
+  wait() {},
+  setup(T, p) {
+    place(); const g = ease(p);
+    setFont(x, 330, 900, true);
+    trail(x, '20', 1210, 560, 330, PAL.sunset, q => [(q * 300 + Math.sin(q * 4.2 + T * .6) * q * 150) * g, (-q * 420 + Math.sin(q * 6 + T * .5) * q * 80) * g, 1 - q * .6 * g, Math.sin(q * 3 + T * .4) * q * .16 * g]);
+    trail(x, '26', 1210, 850, 330, PAL.lagoon, q => [(-q * 40 + Math.sin(q * 4 + T * .5 + 1) * q * 260) * g, (q * 330 + Math.sin(q * 6 + T * .5) * q * 60) * g, 1 - q * .6 * g]);
+  },
+  scan(T, p, still) {
+    place();
+    scanShown = still ? scanCount : scanShown + (scanCount - scanShown) * .12;
+    const browser = scanPhase !== 'files', title = browser ? t('scan.browser', {name: t(`browser.${scanPhase}`)}) : t('scan.files');
+    const s = num(Math.round(scanShown)), size = fit(x, s, 1300, 380, 900, true), g = ease(p);
+    trail(x, s, 100, 660, size, browser ? PAL.lagoon : PAL.sunset, q => [(Math.sin(q * 5 + T * 1.6) * 300 * q + q * 420) * g, (-q * 440 + Math.cos(q * 5 + T * 1.6) * q * 130) * g, 1 - q * .65]);
+    fit(x, title, 1600, 60, 700); text(x, title, 106, 785); setFont(x, 40, 600); text(x, t('scan.filesNote'), 106, 850, SOFT);
+  },
+  notice() {},
+  cards(T, p, still) {
+    place(); cards[index].draw(x, T, still ? 99 : p * ENTER);
+    if (answered && !still) burst(x, 520, 560, (performance.now() - answered.at) / 1000, answered.right ? PAL.rainbow : PAL.ember, answered.right ? 70 : 16, answered.right ? 1.4 : .6);
+  },
+  share(T, p) {                          // the picture itself is a window leaving a trail
+    const r = $('preview').getBoundingClientRect(), d = stage.width / innerWidth, g = ease(p), pal = PAL[data.profile ? FACE_PAL[data.profile.key] : 'sunset'];
+    x.setTransform(d, 0, 0, d, 0, 0);
+    for (let i = 22; i > 0; i--) {
+      const q = i / 22 * g;
+      x.beginPath(); x.roundRect(r.left + q * 120 + Math.sin(q * 4 + T * .6) * q * 40, r.top - q * 130 + Math.sin(q * 5 + T * .5) * q * 22, r.width, r.height, 16);
+      x.fillStyle = ramp(pal, 1 - i / 23); x.fill(); x.lineWidth = 3; x.strokeStyle = INK; x.stroke();
+    }
+  },
+};
+function leaving(now) {                  // the previous card slides off as a window trail
+  const v = (now - swapStart) / 1000 / SWAP;
+  if (!snapshot || v >= 1) { snapshot = null; return; }
+  const W = stage.width, H = stage.height, n = 12;
+  x.setTransform(1, 0, 0, 1, 0, 0);
+  for (let i = n; i >= 0; i--) {
+    const u = clamp(v * 1.35 - i * .028), e = u * u * (3 - 2 * u), X = -direction * W * 1.12 * e, Y = -H * .10 * Math.sin(e * Math.PI), k = 1 - .16 * Math.sin(Math.min(1, e * 2) * Math.PI / 2);
+    if (i && e <= 0) continue;
+    x.save(); x.translate(X + W * (1 - k) / 2, Y + H * (1 - k) / 2); x.scale(k, k);
+    x.beginPath(); x.roundRect(0, 0, W, H, 26 * Math.min(1, e * 8));
+    if (i) { x.fillStyle = ramp(PAL.sunset, i / n); x.fill(); x.lineWidth = 5; x.strokeStyle = INK; x.stroke(); }
+    else { x.clip(); x.drawImage(snapshot, 0, 0); }
+    x.restore();
+  }
+}
+function frame(now) {
+  const dt = Math.min(.1, (now - last) / 1000); last = now;
+  const still = reduced.matches;
+  if (screen === 'cards' && !paused && !still && !document.hidden) {
+    clock += dt;
+    if (clock >= cards[index].time) step(1);
+  }
+  resize();
+  if (!still || dirty) {
+    const since = (now - started) / 1000;
+    clear(); SCENES[screen](still ? 1.2 : now / 1000, still ? 9 : since / ENTER, still);
+    if (!still) leaving(now);
+    dirty = false;
+    // Slower computers get a lighter picture rather than a jerky one.
+    if (!still && dt > .034 && since > 1) { if (++slow > 25) { slow = 0; if (getDetail() > .5) setDetail(getDetail() * .75); else if (quality > .5) quality *= .8; } } else slow = Math.max(0, slow - .3);
+  }
+  // One bar per chapter, plus one for the picture.
+  const here = screen === 'cards' ? cards[index].chapter : Infinity, mates = cards.filter(c => c.chapter === here), first = cards.indexOf(mates[0]);
+  const part = mates.length ? (index - first + (still ? 1 : Math.min(1, clock / cards[index].time))) / mates.length : 0;
+  document.querySelectorAll('#bars b').forEach((b, i) => { b.style.transform = `scaleX(${i < here ? 1 : i > here ? 0 : part})`; });
+  requestAnimationFrame(frame);
+}
+
+// ---------- screens
+function show(name, focus = true) {
+  screen = name; document.body.dataset.screen = name; dirty = true;
+  for (const s of ['setup', 'scan', 'notice', 'share']) $(s).hidden = s !== name;
+  $('nav').hidden = name !== 'cards' && name !== 'share';
+  $('pause').hidden = name !== 'cards' || reduced.matches; $('next').hidden = name !== 'cards';
+  $('skip').hidden = name !== 'cards' || !cards[index].chapter;
+  $('quiz').hidden = name !== 'cards' || !cards[index].quiz; answered = null;
+  $('bars').hidden = $('nav').hidden; $('badge').hidden = $('nav').hidden || !data?.demo;
+  $('bars').replaceChildren(...($('bars').hidden ? [] : Array.from({length: cards.at(-1).chapter + 2}, () => { const i = document.createElement('i'); i.append(document.createElement('b')); return i; })));
+  started = performance.now();
+  words();
+  if (focus) $(name)?.querySelector('h1')?.focus();
+}
+function words() {                       // everything that depends on the language
+  document.documentElement.lang = getLang();
+  document.querySelectorAll('[data-t]').forEach(e => { e.textContent = t(e.dataset.t); });
+  document.querySelectorAll('[data-lang]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === getLang()));
+  $('lang').setAttribute('aria-label', t('nav.lang'));
+  for (const [id, key] of [['prev', 'nav.prev'], ['next', 'nav.next'], ['pause', paused ? 'nav.play' : 'nav.pause']]) { $(id).setAttribute('aria-label', t(key)); $(id).title = t(key); }
+  document.querySelectorAll('#folders span, #browsers span').forEach(s => { if (s.dataset.key) s.textContent = t(s.dataset.key) + (s.dataset.absent ? ` (${t('setup.absent')})` : ''); });
+  $('setupError').textContent = ''; $('saveState').textContent = '';
+  let said = '';
+  if (screen === 'cards') said = `${t('nav.position', {n: index + 1, total: cards.length + 1})}. ${data.demo ? `${t('demo.badge')}. ` : ''}${cards[index].say()}`;
+  if (getLang() === 'fr') said = said.replace(/(\S): /g, '$1 : ');
+  stage.setAttribute('aria-label', said); $('live').textContent = said;
+  stage.toggleAttribute('aria-hidden', !said);
+  if (screen === 'cards' && cards[index].quiz) quizWords();
+  if (screen === 'notice') noticeWords();
+  if (screen === 'share') {
+    if (data.web) $('siteLabel').textContent = t('share.site', {name: data.web.sites[0].host});
+    $('siteRow').hidden = !data.web; $('preview').setAttribute('aria-label', t('share.alt')); preview();
+  }
+  dirty = true;
+}
+function preview() {                      // the picture is always drawn in full detail
+  const detail = getDetail(); setDetail(1);
+  drawSummary($('preview').getContext('2d'), data, {showSite: $('showSite').checked});
+  setDetail(detail);
+}
+function quizWords() {
+  const {key, best, options, label} = cards[index].quiz;
+  $('quizTitle').textContent = t(`quiz.${key}`);
+  $('quizSaid').textContent = answered ? t(answered.right ? 'quiz.right' : 'quiz.wrong') : t('quiz.hint');
+  $('choices').replaceChildren(...options.map(o => {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = label(o); b.disabled = !!answered;
+    if (answered?.choice === o) b.className = answered.right ? 'right' : 'wrong';
+    b.onclick = () => {                  // the card that follows gives the answer
+      const card = index;
+      answered = {choice: o, right: o === best, at: performance.now()}; quizWords(); $('live').textContent = $('quizSaid').textContent; dirty = true;
+      setTimeout(() => { if (screen === 'cards' && index === card) step(1); }, 1500);
+    };
+    return b;
+  }));
+}
+
+function chip(box, value, key, label, {checked = true, disabled = false, title = ''} = {}) {
+  const l = document.createElement('label'), i = document.createElement('input'), s = document.createElement('span');
+  i.type = 'checkbox'; i.value = value; i.checked = checked; i.disabled = disabled; l.title = title;
+  if (key) s.dataset.key = key; else s.textContent = label;
+  if (disabled) s.dataset.absent = '1';
+  l.append(i, s); box.append(l);
+}
+function fillSetup() {
+  $('folders').replaceChildren(); $('browsers').replaceChildren();
+  for (const f of boot.folders) chip($('folders'), f.path, `folder.${f.key}`, '', {title: f.path});
+  const add = document.createElement('button'); add.type = 'button'; add.dataset.t = 'setup.add'; add.id = 'add'; $('folders').append(add);
+  add.onclick = async () => {
+    if (!boot.native) { $('typed').hidden = false; $('path').focus(); return; }
+    addFolder(await call('folder'));
+  };
+  for (const b of boot.browsers) chip($('browsers'), b.key, `browser.${b.key}`, '', {checked: b.found, disabled: !b.found});
+}
+function addFolder(answer) {
+  if (!answer) return;
+  $('setupError').textContent = answer.invalid ? t('setup.invalid') : '';
+  if (!answer.path) return;
+  const known = [...document.querySelectorAll('#folders input')].find(i => i.value === answer.path);
+  if (known) known.checked = true;
+  else { chip($('folders'), answer.path, '', answer.path.split(/[\\/]/).filter(Boolean).pop() || answer.path, {title: answer.path}); $('folders').append($('add')); }
+  $('path').value = '';
+}
+const chosen = id => [...document.querySelectorAll(`#${id} input:checked`)].map(i => i.value);
+
+async function call(action, body) {      // the program may have been closed while this page stayed open
+  try { return await api(action, body); } catch { notice = {kind: 'lost'}; show('notice'); return null; }
+}
+async function scan() {
+  const folders = chosen('folders'), browsers = chosen('browsers');
+  if (!folders.length && !browsers.length) { $('setupError').textContent = t('setup.none'); return; }
+  const id = ++scanId, began = performance.now();
+  scanCount = scanShown = 0; scanPhase = folders.length ? 'files' : browsers[0]; data = null;
+  if (!await call('analyze', {folders, browsers})) return;
+  show('scan'); $('live').textContent = t('scan.files');
+  for (;;) {
+    await new Promise(r => setTimeout(r, 150));
+    if (id !== scanId) return;
+    const s = await call('status');
+    if (!s || id !== scanId) return;
+    if (s.error) { notice = {kind: 'error'}; return show('notice'); }
+    scanCount = s.count; scanPhase = s.phase;
+    if (s.result && (reduced.matches || performance.now() - began > 2200)) return receive(s.result);  // long enough to see the count
+  }
+}
+function receive(result) {
+  data = result; cards = buildCards(data); $('showSite').checked = false;   // consent is asked again every time
+  if (!data.files && !data.web) { notice = {kind: 'empty'}; return show('notice'); }
+  if (data.problems.length) { notice = {kind: 'partial'}; return show('notice'); }
+  play();
+}
+function noticeWords() {
+  const k = notice.kind, li = (k === 'partial' || k === 'empty' ? data.problems : []).map(p => {
+    const e = document.createElement('li'); e.textContent = t(`problem.${p.code}`, {name: p.code.startsWith('browser') ? t(`browser.${p.name}`) : p.name}); return e;
+  });
+  $('problems').replaceChildren(...li);
+  $('noticeTitle').textContent = k === 'partial' ? t('notice.title') : k === 'empty' ? t('notice.emptyTitle') : k === 'lost' ? t('notice.lostTitle') : t('notice.errorTitle');
+  $('noticeText').textContent = k === 'partial' ? '' : k === 'empty' ? t('notice.empty') : k === 'lost' ? t('notice.lost') : t('notice.error');
+  $('noticeGo').hidden = k !== 'partial'; $('noticeBack').hidden = k === 'lost';
+}
+function play() { index = 0; clock = 0; setPaused(false); snapshot = null; show('cards'); }
+function setPaused(v) { paused = v; $('nav').classList.toggle('paused', v); $('pause').setAttribute('aria-label', t(v ? 'nav.play' : 'nav.pause')); $('pause').title = t(v ? 'nav.play' : 'nav.pause'); }
+function step(by) {
+  if (screen !== 'cards' && !(screen === 'share' && by < 0)) return;
+  const from = screen === 'share' ? cards.length : index, to = clamp(from + by, 0, cards.length);
+  if (to === from) return;
+  if (!reduced.matches) {
+    snapshot = document.createElement('canvas'); snapshot.width = stage.width; snapshot.height = stage.height;
+    snapshot.getContext('2d').drawImage(stage, 0, 0); swapStart = performance.now(); direction = Math.sign(by);
+  }
+  clock = 0; index = to;
+  if (to === cards.length) show('share'); else show('cards');
+}
+function skip() {                         // straight to the next chapter, or to the picture
+  const next = cards.findIndex(c => c.chapter > cards[index].chapter);
+  step((next < 0 ? cards.length : next) - index);
+}
+async function save() {
+  const b = $('save'); b.disabled = true; $('saveState').textContent = t('share.saving');
+  let state = '';
+  try {
+    preview();
+    const blob = await new Promise(r => $('preview').toBlob(r, 'image/png')), a = await api('save', blob);
+    if (a.download) {
+      const link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = 'wrapped-pc-2026.png'; link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 30000); state = t('share.downloaded');
+    } else state = a.saved ? t('share.saved', {name: a.name}) : a.error ? t('share.failed') : '';
+  } catch { state = t('share.failed'); }
+  $('saveState').textContent = state; b.disabled = false;
+}
+
+// ---------- controls
+document.querySelectorAll('[data-lang]').forEach(b => { b.onclick = () => { setLang(b.dataset.lang); words(); }; });
+$('setup').querySelector('form').onsubmit = e => { e.preventDefault(); scan(); };
+$('path').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('typedOk').click(); } };
+$('typedOk').onclick = async () => addFolder(await call('folder', {path: $('path').value}));
+$('demo').onclick = async () => { const d = await call('demo'); if (d) receive(d); };
+$('cancel').onclick = () => { scanId++; call('cancel'); show('setup'); };
+$('noticeGo').onclick = play;
+$('noticeBack').onclick = () => show('setup');
+$('prev').onclick = () => step(-1); $('next').onclick = () => step(1); $('skip').onclick = skip;
+$('pause').onclick = () => setPaused(!paused);
+$('showSite').onchange = preview; $('save').onclick = save;
+$('again').onclick = () => { data = null; show('setup'); };
+$('quit').onclick = async () => { await call('leave'); notice = {kind: 'lost'}; show('notice'); };
+stage.onclick = e => { if (screen === 'cards') step(e.clientX < innerWidth * .3 ? -1 : 1); };
+addEventListener('keydown', e => {
+  if (screen !== 'cards' && screen !== 'share') return;
+  if (e.key === 'ArrowRight') step(1); else if (e.key === 'ArrowLeft') step(-1);
+  else if (e.key === ' ' && screen === 'cards' && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); setPaused(!paused); }
+});
+addEventListener('resize', () => { dirty = true; });
+reduced.onchange = () => { if (screen !== 'wait') show(screen, false); };
+setInterval(() => { if (screen !== 'notice' || notice.kind !== 'lost') api('ping').catch(() => { notice = {kind: 'lost'}; show('notice'); }); }, 20000);
+
+// ---------- start
+await Promise.all(['600 40px Anybody', '900 40px Anybody'].map(f => document.fonts.load(f, 'Aé1')));
+boot = await call('boot');
+if (boot) { setLang(boot.lang); fillSetup(); show('setup', false); }
+requestAnimationFrame(frame);

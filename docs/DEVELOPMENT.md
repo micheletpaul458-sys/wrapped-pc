@@ -1,7 +1,20 @@
 # Development guide
 
-The application is not written yet. This page describes what the repository and
-its GitHub Actions expect, so that code can be added without editing the workflows.
+How to run the application, how the code is laid out, and what the GitHub Actions
+expect.
+
+## Running it
+
+Python 3.11 or later.
+
+```
+pip install -r requirements.txt -r requirements-dev.txt
+cd src
+python -m wrappedpc             # native window
+python -m wrappedpc --browser   # in the default browser
+```
+
+"Try the demo" on the first screen shows every card with made-up data.
 
 ## Layout
 
@@ -11,9 +24,25 @@ its GitHub Actions expect, so that code can be added without editing the workflo
 | `tests/` | Tests, in files named `test_*.py` |
 | `assets/` | Images, README screenshots |
 | `docs/` | Documentation |
-| `requirements.txt` | Dependencies of the application (to create if needed) |
-| `requirements-dev.txt` | Extra tools for tests and builds (to create if needed) |
-| `packaging/build.py` | Build script (to create, see below) |
+| `requirements.txt` | Dependencies of the application |
+| `requirements-dev.txt` | Extra tools for tests and builds |
+| `packaging/build.py` | Build script (see below) |
+
+In `src/wrappedpc/`:
+
+| File | Purpose |
+| --- | --- |
+| `files.py`, `history.py` | Read the folders and the browser histories |
+| `stats.py` | Turns what was read into the numbers on the cards. Unknown means `None`, and the card is hidden |
+| `demo.py` | Made-up data, passed through the same calculations |
+| `server.py` | Links them to the interface, on this computer only |
+| `web/cards.js` | The story: every card, chapter and guess, and the exported picture |
+| `web/motion.js`, `web/art.js` | Animations and drawings |
+| `web/app.js` | Screens and controls |
+| `web/i18n.js` | Every text, in both languages, with the same keys |
+
+A card's `draw(x, T, s)` must settle into a readable picture when `s` is large:
+people who ask their system for less motion see that picture straight away.
 
 ## Requirements
 
@@ -27,22 +56,18 @@ its GitHub Actions expect, so that code can be added without editing the workflo
 `.github/workflows/tests.yml` runs on every push to `main` and every pull request,
 on Windows and macOS with Python 3.13.
 
-- While `tests/` holds no `test_*.py` file, it says so and succeeds.
-- After that, it installs the two requirements files if present, then pytest, and
-  runs `python -m pytest`. `src/` is on the Python path.
+It installs the two requirements files, then runs `python -m pytest`. `src/` is on
+the Python path.
 
 ## Builds and releases
 
-`.github/workflows/release.yml` runs on a version tag such as `v1.0.0`. While
-`packaging/build.py` does not exist, it says so and succeeds without publishing.
-
-Once the script exists, the workflow runs the tests and then
-`python packaging/build.py` on each system. The packaging tool is free to choose;
-put it in `requirements-dev.txt`. The script must:
+`.github/workflows/release.yml` runs on a version tag such as `v1.0.0`. It runs the
+tests and then `python packaging/build.py` on each system. The script uses
+PyInstaller, starts the packaged program once to check it, and must:
 
 - write the finished files to `dist/release/`, as `.exe`, `.zip`, `.dmg` or `.pkg`;
 - put `windows` or `macos` in each file name, for example
-  `pc-year-recap-windows.zip`;
+  `Wrapped-PC-2026-windows.exe`;
 - put a macOS `.app` inside a `.zip` or `.dmg`, since it is a folder;
 - exit with an error if the build fails.
 
@@ -55,4 +80,4 @@ builds the files without creating any release: use it to try a build before tagg
 **Do not create a tag or a release without the owner's agreement.**
 
 The builds are not signed, so Windows and macOS may warn users when they open them.
-The `macos-latest` runner builds for Apple silicon; Intel Macs need a decision.
+`macos-latest` builds for Apple silicon and `macos-15-intel` for Intel Macs.
