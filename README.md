@@ -27,6 +27,7 @@ Three guesses are slipped in along the way. At the end, a summary can be saved a
 | ![Trophies](assets/screenshots/trophies-en.jpg) | ![Night Owl profile](assets/screenshots/profile-en.jpg) |
 
 <img src="assets/screenshots/export-en.png" alt="Exported summary picture" width="270">
+<img src="assets/screenshots/card-en.png" alt="Picture of a single card" width="270">
 
 *These screenshots show the built-in demo: the data is made up.*
 
@@ -51,6 +52,8 @@ No version has been released yet: for now, the files are built from the **Action
 3. Save the last card as a picture, if you like.
 
 Seven languages: English, French, Spanish, Brazilian Portuguese, German, Italian and Dutch. The program follows your system's language, or uses English if it is not in the list. The menu at the top right changes it at any time.
+
+Music and sounds follow the animations, and the button next to the menu turns them off. The **Share** button turns the card on screen into a vertical picture (1080 × 1920) to save or copy. File, folder and site names stay hidden unless you tick the box.
 
 ## What is read, and what is not
 

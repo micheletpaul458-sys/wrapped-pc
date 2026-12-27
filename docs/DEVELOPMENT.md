@@ -36,7 +36,10 @@ In `src/wrappedpc/`:
 | `stats.py` | Turns what was read into the numbers on the cards. Unknown means `None`, and the card is hidden |
 | `demo.py` | Made-up data, passed through the same calculations |
 | `server.py` | Links them to the interface, on this computer only |
-| `web/cards.js` | The story: every card, chapter and guess, and the exported picture |
+| `web/cards.js` | The story: every card, chapter and guess, with its sounds |
+| `web/scenes.js` | Drawings used by both the cards and the pictures to share |
+| `web/picture.js` | The pictures to share: the summary, and one per card. Names only with consent |
+| `web/sound.js` | Music and sounds, computed on the spot: there is no audio file |
 | `web/motion.js`, `web/art.js` | Animations and drawings |
 | `web/app.js` | Screens and controls |
 | `web/lang/*.json` | Every text, one file per language, all with the same keys |

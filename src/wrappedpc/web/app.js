@@ -1,15 +1,17 @@
 import {t, num, setLang, getLang, loadLanguages, LANGS} from './i18n.js';
 import {useGraphicsCard, setResolution, setStamping} from './stamp.js';
 import {backdrop, bloom, dust} from './air.js';
-import {INK, WHITE, PAL, SOFT, ease, clamp, ramp, sheen, fit, setFont, text, trail, setDetail, getDetail} from './art.js';
+import {INK, WHITE, PAL, FACE_PAL, SOFT, ease, clamp, ramp, sheen, fit, setFont, text, trail, setDetail, getDetail} from './art.js';
 import {burst} from './motion.js';
-import {buildCards, drawSummary, FACE_PAL} from './cards.js';
+import {buildCards} from './cards.js';
+import {drawSummary, drawPicture, paletteOf, secretOf} from './picture.js';
+import {sound} from './sound.js';
 
 const $ = id => document.getElementById(id);
 const token = location.hash.slice(1);
 history.replaceState(null, '', '/');
-const api = async (action, body = {}) => {
-  const r = await fetch(`/api/${action}`, {method: 'POST', headers: {'X-Token': token}, body: body instanceof Blob ? body : JSON.stringify(body)});
+const api = async (action, body = {}, headers = {}) => {
+  const r = await fetch(`/api/${action}`, {method: 'POST', headers: {'X-Token': token, ...headers}, body: body instanceof Blob ? body : JSON.stringify(body)});
   if (!r.ok) throw new Error(action);
   return r.json();
 };
@@ -21,6 +23,8 @@ const stage = $('stage'), x = stage.getContext('2d', {alpha: false});
 let screen = 'wait', boot = null, data = null, cards = [], index = 0, notice = null;
 let started = performance.now(), clock = 0, last = performance.now(), paused = false, dirty = true;
 let answered = null, snapshot = null, swapStart = 0, direction = 1, scanCount = 0, scanShown = 0, scanPhase = 'files', scanId = 0, quality = 1;
+let single = null, held = 0, heard = 0;  // card being shared, where it was, and the last sound played
+
 
 const memory = document.createElement('canvas'), memoryX = memory.getContext('2d', {alpha: false});
 
@@ -55,7 +59,7 @@ const SCENES = {
     if (answered && !still) burst(x, 520, 560, (performance.now() - answered.at) / 1000, answered.right ? PAL.rainbow : PAL.ember, answered.right ? 70 : 16, answered.right ? 1.4 : .6);
   },
   share(T, p) {                          // the picture itself is a window leaving a trail
-    const r = $('preview').getBoundingClientRect(), d = stage.width / innerWidth, g = ease(p), pal = PAL[data.profile ? FACE_PAL[data.profile.key] : 'sunset'];
+    const r = $('preview').getBoundingClientRect(), d = stage.width / innerWidth, g = ease(p), pal = PAL[single ? paletteOf(single.key, data) : data.profile ? FACE_PAL[data.profile.key] : 'sunset'];
     x.setTransform(d, 0, 0, d, 0, 0);
     for (let i = 22; i > 0; i--) {
       const q = i / 22 * g;
@@ -122,9 +126,10 @@ function frame(now) {
     if (!still) leaving(now);
     dirty = false;
     if (!still && since > .3) pace(dt);
+    if (screen === 'cards' && !still) { for (const [when, name, ...more] of cards[index].cues) if (when > heard && when <= since) sound.cue(name, ...more); heard = since; }
   }
   // One bar per chapter, plus one for the picture.
-  const here = screen === 'cards' ? cards[index].chapter : Infinity, mates = cards.filter(c => c.chapter === here), first = cards.indexOf(mates[0]);
+  const here = screen === 'cards' || single ? cards[index].chapter : Infinity, mates = cards.filter(c => c.chapter === here), first = cards.indexOf(mates[0]);
   const part = mates.length ? (index - first + (still ? 1 : Math.min(1, clock / cards[index].time))) / mates.length : 0;
   document.querySelectorAll('#bars b').forEach((b, i) => { const v = Math.round((i < here ? 1 : i > here ? 0 : part) * 1000) / 1000; if (shown[i] !== v) { shown[i] = v; b.style.transform = `scaleX(${v})`; } });
 }
@@ -132,10 +137,12 @@ function frame(now) {
 // ---------- screens
 function show(name, focus = true) {
   screen = name; document.body.dataset.screen = name; dirty = true;
+  heard = -1; sound.fresh(); sound.mood(name === 'cards' || single ? cards[index].chapter : name === 'share' ? 4 : 0);
   for (const s of ['setup', 'scan', 'notice', 'share']) $(s).hidden = s !== name;
   $('nav').hidden = name !== 'cards' && name !== 'share';
   $('pause').hidden = name !== 'cards' || reduced.matches; $('next').hidden = name !== 'cards';
   $('skip').hidden = name !== 'cards' || !cards[index].chapter;
+  $('pick').hidden = name !== 'cards' || !cards[index].key; $('back').hidden = !single; $('quiet').hidden = !!single;
   $('quiz').hidden = name !== 'cards' || !cards[index].quiz; answered = null;
   $('bars').hidden = $('nav').hidden; $('badge').hidden = $('nav').hidden || !data?.demo;
   $('bars').replaceChildren(...($('bars').hidden ? [] : Array.from({length: cards.at(-1).chapter + 2}, () => { const i = document.createElement('i'); i.append(document.createElement('b')); return i; })));
@@ -147,7 +154,7 @@ function words() {                       // everything that depends on the langu
   document.documentElement.lang = getLang();
   document.querySelectorAll('[data-t]').forEach(e => { e.textContent = t(e.dataset.t); });
   $('lang').value = getLang(); $('lang').setAttribute('aria-label', t('nav.lang'));
-  for (const [id, key] of [['prev', 'nav.prev'], ['next', 'nav.next'], ['pause', paused ? 'nav.play' : 'nav.pause']]) { $(id).setAttribute('aria-label', t(key)); $(id).title = t(key); }
+  for (const [id, key] of [['prev', 'nav.prev'], ['next', 'nav.next'], ['sound', sound.on ? 'nav.mute' : 'nav.sound'], ['pause', paused ? 'nav.play' : 'nav.pause']]) { $(id).setAttribute('aria-label', t(key)); $(id).title = t(key); }
   document.querySelectorAll('#folders span, #browsers span').forEach(s => { if (s.dataset.key) s.textContent = t(s.dataset.key) + (s.dataset.absent ? ` (${t('setup.absent')})` : ''); });
   $('setupError').textContent = ''; $('saveState').textContent = '';
   let said = '';
@@ -158,14 +165,17 @@ function words() {                       // everything that depends on the langu
   if (screen === 'cards' && cards[index].quiz) quizWords();
   if (screen === 'notice') noticeWords();
   if (screen === 'share') {
-    if (data.web) $('siteLabel').textContent = t('share.site', {name: data.web.sites[0].host});
-    $('siteRow').hidden = !data.web; $('preview').setAttribute('aria-label', t('share.alt')); preview();
+    const secret = single ? secretOf(single.key, data) : data.web?.sites[0].host;
+    $('shareTitle').textContent = t(single ? 'pic.title' : 'share.title'); $('shareLead').textContent = t(single ? 'pic.lead' : 'share.lead');
+    if (secret) $('siteLabel').textContent = t(single ? 'share.name' : 'share.site', {name: secret});
+    $('siteRow').hidden = !secret; $('preview').setAttribute('aria-label', t('share.alt')); preview();
   }
   dirty = true;
 }
 function preview() {                      // the picture is always drawn in full detail
   const detail = getDetail(); setDetail(1);
-  drawSummary($('preview').getContext('2d'), data, {showSite: $('showSite').checked});
+  const px = $('preview').getContext('2d', {willReadFrequently: true}), show = $('showSite').checked;
+  if (single) drawPicture(px, single.key, data, {show}); else drawSummary(px, data, {showSite: show});
   setDetail(detail);
 }
 function quizWords() {
@@ -178,7 +188,7 @@ function quizWords() {
     box.replaceChildren(...options.map(o => {
       const b = document.createElement('button'), card = index; b.type = 'button';
       b.onclick = () => {                // the card that follows gives the answer
-        answered = {choice: o, right: o === best, at: performance.now()}; quizWords(); $('live').textContent = $('quizSaid').textContent; dirty = true;
+        answered = {choice: o, right: o === best, at: performance.now()}; sound.cue(answered.right ? 'right' : 'wrong'); quizWords(); $('live').textContent = $('quizSaid').textContent; dirty = true;
         setTimeout(() => { if (screen === 'cards' && index === card) step(1); }, 1500);
       };
       return b;
@@ -252,9 +262,19 @@ function noticeWords() {
   $('noticeText').textContent = k === 'partial' ? '' : k === 'empty' ? t('notice.empty') : k === 'lost' ? t('notice.lost') : t('notice.error');
   $('noticeGo').hidden = k !== 'partial'; $('noticeBack').hidden = k === 'lost';
 }
-function play() { index = 0; clock = 0; setPaused(false); snapshot = null; show('cards'); }
+function play() { single = null; index = 0; clock = 0; setPaused(false); snapshot = null; show('cards'); }
 function setPaused(v) { paused = v; $('nav').classList.toggle('paused', v); $('pause').setAttribute('aria-label', t(v ? 'nav.play' : 'nav.pause')); $('pause').title = t(v ? 'nav.play' : 'nav.pause'); }
+/** Opens the picture of the card on screen. Consent to show a name is asked again for each picture. */
+function pick() {
+  held = performance.now() - started; single = cards[index]; $('showSite').checked = false; snapshot = null;
+  show('share'); sound.cue('shutter');
+}
+function back() {                         // the card is found again as it was left
+  const time = clock; single = null; $('showSite').checked = false; show('cards', false);
+  started = performance.now() - held; clock = time; heard = held / 1000;
+}
 function step(by) {
+  if (single) return back();
   if (screen !== 'cards' && !(screen === 'share' && by < 0)) return;
   const from = screen === 'share' ? cards.length : index, to = clamp(from + by, 0, cards.length);
   if (to === from) return;
@@ -263,7 +283,8 @@ function step(by) {
     memoryX.drawImage(stage, 0, 0); snapshot = memory; swapStart = performance.now(); direction = Math.sign(by);
   }
   clock = 0; index = to;
-  if (to === cards.length) show('share'); else show('cards');
+  if (to === cards.length) { show('share'); sound.cue('reveal'); } else show('cards');
+  if (reduced.matches && to < cards.length) sound.cue('reveal', .6);
 }
 function skip() {                         // straight to the next chapter, or to the picture
   const next = cards.findIndex(c => c.chapter > cards[index].chapter);
@@ -274,12 +295,21 @@ async function save() {
   let state = '';
   try {
     preview();
-    const blob = await new Promise(r => $('preview').toBlob(r, 'image/png')), a = await api('save', blob);
+    const blob = await new Promise(r => $('preview').toBlob(r, 'image/png')), a = await api('save', blob, {'X-Card': single?.key || ''});
     if (a.download) {
-      const link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = 'wrapped-pc-2026.png'; link.click();
+      const link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = a.download; link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 30000); state = t('share.downloaded');
     } else state = a.saved ? t('share.saved', {name: a.name}) : a.error ? t('share.failed') : '';
   } catch { state = t('share.failed'); }
+  $('saveState').textContent = state; b.disabled = false;
+}
+
+async function copy() {                  // ready to paste in a message
+  const b = $('copy'); b.disabled = true; let state = '';
+  try {
+    preview();
+    await navigator.clipboard.write([new ClipboardItem({'image/png': new Promise(r => $('preview').toBlob(r, 'image/png'))})]); state = t('share.copied');
+  } catch { state = t('share.copyFailed'); }
   $('saveState').textContent = state; b.disabled = false;
 }
 
@@ -296,13 +326,16 @@ $('noticeGo').onclick = play;
 $('noticeBack').onclick = () => show('setup');
 $('prev').onclick = () => step(-1); $('next').onclick = () => step(1); $('skip').onclick = skip;
 $('pause').onclick = () => setPaused(!paused);
-$('showSite').onchange = preview; $('save').onclick = save;
-$('again').onclick = () => { data = null; show('setup'); };
+$('showSite').onchange = preview; $('save').onclick = save; $('copy').onclick = copy;
+$('pick').onclick = pick; $('back').onclick = back;
+$('sound').onclick = () => { document.body.classList.toggle('mute', !sound.toggle()); const s = t(sound.on ? 'nav.mute' : 'nav.sound'); $('sound').setAttribute('aria-label', s); $('sound').title = s; $('sound').blur(); };
+$('again').onclick = () => { data = null; single = null; show('setup'); };
 $('quit').onclick = async () => { await call('leave'); notice = {kind: 'lost'}; show('notice'); };
 stage.onclick = e => { if (screen === 'cards') step(e.clientX < innerWidth * .3 ? -1 : 1); };
 addEventListener('keydown', e => {
   if (e.target instanceof HTMLSelectElement || (screen !== 'cards' && screen !== 'share')) return;
-  if (e.key === 'ArrowRight') step(1); else if (e.key === 'ArrowLeft') step(-1);
+  if (e.key === 'Escape' && single) back();
+  else if (e.key === 'ArrowRight') step(1); else if (e.key === 'ArrowLeft') step(-1);
   else if (e.key === ' ' && screen === 'cards' && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); setPaused(!paused); }
 });
 addEventListener('resize', () => { dirty = true; });

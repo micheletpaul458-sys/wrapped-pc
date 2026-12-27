@@ -132,14 +132,15 @@ class App:
             threading.Timer(.2, self.window.destroy).start()
         return {"ok": True}
 
-    def save(self, png: bytes) -> dict:
+    def save(self, png: bytes, card: str = "") -> dict:
         """Writes the exported image where the person chooses. The only file this program creates for good."""
         if not png.startswith(PNG):
             return {"saved": False, "error": True}
+        name = f"wrapped-pc-{YEAR}-{card}.png" if card.isascii() and card.isalpha() and len(card) < 20 else f"wrapped-pc-{YEAR}.png"
         if self.window is None:
-            return {"download": True}
+            return {"download": name}
         import webview
-        target = self.window.create_file_dialog(webview.FileDialog.SAVE, save_filename=f"wrapped-pc-{YEAR}.png",
+        target = self.window.create_file_dialog(webview.FileDialog.SAVE, save_filename=name,
                                                 file_types=("PNG (*.png)",))
         if not target:
             return {"saved": False}
@@ -190,7 +191,7 @@ class Handler(BaseHTTPRequestHandler):
         action = self.path.removeprefix("/api/")
         try:
             if action == "save":
-                answer = self.app.save(raw)
+                answer = self.app.save(raw, self.headers.get("X-Card") or "")
             elif action in self.ACTIONS:
                 body = json.loads(raw or b"{}")
                 answer = getattr(self.app, action)(body if isinstance(body, dict) else {})

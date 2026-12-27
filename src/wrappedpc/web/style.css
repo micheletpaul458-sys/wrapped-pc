@@ -17,12 +17,21 @@ button:hover { border-color: var(--white); }
 :focus-visible { outline: 3px solid var(--hot); outline-offset: 3px; }
 h1:focus { outline: none; }
 
-header { position: fixed; inset: 0 0 auto; z-index: 3; padding: 14px 20px; display: grid; grid-template-columns: 1fr auto auto; gap: 14px; align-items: center; }
-#bars { display: flex; gap: 6px; }
+header { position: fixed; inset: 0 0 auto; z-index: 3; padding: 14px 20px; display: flex; gap: 10px; align-items: center; pointer-events: none; }
+header > * { pointer-events: auto; flex: none; }
+#bars { display: flex; flex: 1; gap: 6px; margin-right: 4px; pointer-events: none; }
+header button { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; font-size: 15px; }
+header svg { width: 22px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+#pick { background: var(--white); color: var(--ink); border-color: var(--white); }
+#pick:hover { background: var(--hot); border-color: var(--hot); }
+#sound { padding: 0 9px; margin-left: auto; }
+#pick:not([hidden]) + #sound { margin-left: 0; }
+.i-off, .mute .i-on { display: none; }
+.mute .i-off { display: block; }
 #bars i { flex: 1; height: 7px; border-radius: 4px; background: #4a4854; outline: 3px solid var(--ink); overflow: hidden; }
 #bars b { display: block; height: 100%; width: 100%; background: var(--white); transform: scaleX(0); transform-origin: left; }
 #badge { font-size: 14px; background: var(--hot); color: var(--ink); font-weight: 700; border-radius: 8px; padding: 4px 10px; }
-#lang { grid-column: 3; font: inherit; font-size: 15px; font-weight: 700; color: var(--white); background: var(--ink); border: 2px solid var(--line); border-radius: 12px; min-height: 44px; padding: 0 12px; cursor: pointer; }
+#lang { font: inherit; font-size: 15px; font-weight: 700; color: var(--white); background: var(--ink); border: 2px solid var(--line); border-radius: 12px; min-height: 44px; padding: 0 12px; cursor: pointer; }
 #lang:hover { border-color: var(--white); }
 #lang option { background: #17161f; color: var(--white); font-weight: 600; }
 

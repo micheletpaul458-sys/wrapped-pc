@@ -27,6 +27,7 @@ Trois devinettes sont glissées en route. À la fin, un résumé s'enregistre en
 | ![Trophées](assets/screenshots/trophies-fr.jpg) | ![Profil Hibou](assets/screenshots/profile-fr.jpg) |
 
 <img src="assets/screenshots/export-fr.png" alt="Image résumé exportée" width="270">
+<img src="assets/screenshots/card-fr.png" alt="Image d’une seule carte" width="270">
 
 *Ces captures montrent la démo intégrée : les données sont fictives.*
 
@@ -51,6 +52,8 @@ Aucune version n'est encore publiée : les fichiers se fabriquent pour l'instant
 3. Enregistre la dernière carte en image, si tu veux.
 
 Sept langues : français, anglais, espagnol, portugais du Brésil, allemand, italien et néerlandais. Le programme suit la langue de ton système, ou passe en anglais si elle n'est pas dans la liste. Le menu en haut à droite permet d'en changer à tout moment.
+
+La musique et les sons suivent les animations, et le bouton à côté du menu les coupe. Le bouton **Partager** transforme la carte affichée en image verticale (1080 × 1920) à enregistrer ou à copier. Les noms de fichiers, de dossiers et de sites restent cachés, sauf si tu coches la case.
 
 ## Ce qui est lu, et ce qui ne l'est pas
 

@@ -14,6 +14,8 @@
 <header>
   <div id="bars" aria-hidden="true"></div>
   <span id="badge" data-t="demo.badge" hidden></span>
+  <button type="button" id="pick" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5M5 13v7h14v-7"/></svg><span data-t="nav.share"></span></button>
+  <button type="button" id="sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h4l5 4.5V5L8 9.5z"/><path class="i-on" d="M17 9a4.5 4.5 0 0 1 0 6M19.8 6a9 9 0 0 1 0 12"/><path class="i-off" d="m17 9.5 5 5M22 9.5l-5 5"/></svg></button>
   <select id="lang"></select>
 </header>
 
@@ -49,12 +51,13 @@
 
   <section id="share" hidden>
     <div class="text">
-      <h1 data-t="share.title" tabindex="-1"></h1>
-      <p data-t="share.lead"></p>
+      <h1 id="shareTitle" tabindex="-1"></h1>
+      <p id="shareLead"></p>
       <label id="siteRow" class="check"><input type="checkbox" id="showSite"><span id="siteLabel"></span></label>
-      <div class="row"><button type="button" class="main" id="save" data-t="share.save"></button></div>
+      <div class="row"><button type="button" class="main" id="save" data-t="share.save"></button><button type="button" id="copy" data-t="share.copy"></button></div>
       <p id="saveState" role="status"></p>
-      <div class="row quiet"><button type="button" id="again" data-t="nav.restart"></button><button type="button" id="quit" data-t="nav.quit"></button></div>
+      <button type="button" id="back" data-t="pic.back" hidden></button>
+      <div id="quiet" class="row quiet"><button type="button" id="again" data-t="nav.restart"></button><button type="button" id="quit" data-t="nav.quit"></button></div>
     </div>
     <canvas id="preview" width="1080" height="1920" role="img"></canvas>
   </section>

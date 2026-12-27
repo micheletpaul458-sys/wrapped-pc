@@ -92,8 +92,23 @@ def test_every_text_exists_in_every_language():
     assert used <= en.keys(), used - en.keys()
 
 
-def test_exported_picture_never_uses_a_file_or_folder_name():
-    source = (Path(__file__).parent.parent / "src/wrappedpc/web/cards.js").read_text(encoding="utf-8")
-    picture = source[source.index("export function drawSummary"):]
-    for field in ("biggest", "oldest", "names", "folder", "crush", "dayNight"):
-        assert field not in picture
+def test_shared_pictures_never_show_a_name_without_consent():
+    source = (ROOT / "web/picture.js").read_text(encoding="utf-8")
+    summary = source[source.index("export function drawSummary"):].split("\n}\n")[0]
+    for field in ("biggest", "oldest", "names", "folder(", "crush", "dayNight", "f.folder"):
+        assert field not in summary
+    cards = source[source.index("const PICTURES"):source.index("export const secretOf")]
+    for line in cards.splitlines():
+        if re.search(r"\.name\b|\.host\b|names\.best", line):
+            assert re.search(r"\bshow( && f\.names\.best)? \?|show\) => show \?", line), line
+    assert "show ? named(x, host" in cards and cards.count("dayNight.") == 2
+
+
+def test_each_picture_gets_its_own_file_name():
+    from wrappedpc.server import App, PNG
+    app = App()
+    try:
+        assert app.save(PNG, "record")["download"] == "wrapped-pc-2026-record.png"
+        assert app.save(PNG, "../x")["download"] == app.save(PNG)["download"] == "wrapped-pc-2026.png"
+    finally:
+        app.close()
