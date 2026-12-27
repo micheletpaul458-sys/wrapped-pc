@@ -16,7 +16,7 @@ from .stats import Stats
 
 WEB = Path(__file__).parent / "web"
 TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8",
-         ".woff2": "font/woff2", ".png": "image/png", ".txt": "text/plain; charset=utf-8"}
+         ".woff2": "font/woff2", ".png": "image/png", ".json": "application/json; charset=utf-8", ".txt": "text/plain; charset=utf-8"}
 # The browser engine itself refuses any connection other than to this program.
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; "
        "img-src 'self' blob: data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")

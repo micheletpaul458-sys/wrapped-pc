@@ -22,11 +22,9 @@ header { position: fixed; inset: 0 0 auto; z-index: 3; padding: 14px 20px; displ
 #bars i { flex: 1; height: 7px; border-radius: 4px; background: #4a4854; outline: 3px solid var(--ink); overflow: hidden; }
 #bars b { display: block; height: 100%; width: 100%; background: var(--white); transform: scaleX(0); transform-origin: left; }
 #badge { font-size: 14px; background: var(--hot); color: var(--ink); font-weight: 700; border-radius: 8px; padding: 4px 10px; }
-#lang { display: flex; grid-column: 3; }
-#lang button { min-height: 44px; min-width: 48px; padding: 0 10px; border-radius: 0; font-size: 15px; }
-#lang button:first-child { border-radius: 12px 0 0 12px; border-right: 0; }
-#lang button:last-child { border-radius: 0 12px 12px 0; }
-#lang [aria-pressed=true] { background: var(--white); color: var(--ink); border-color: var(--white); }
+#lang { grid-column: 3; font: inherit; font-size: 15px; font-weight: 700; color: var(--white); background: var(--ink); border: 2px solid var(--line); border-radius: 12px; min-height: 44px; padding: 0 12px; cursor: pointer; }
+#lang:hover { border-color: var(--white); }
+#lang option { background: #17161f; color: var(--white); font-weight: 600; }
 
 section { position: fixed; inset: 0; z-index: 2; overflow: auto; }
 h1 { font-size: clamp(30px, 3.5vw, 60px); line-height: 1.05; font-weight: 900; margin: 0 0 16px; text-wrap: balance; }

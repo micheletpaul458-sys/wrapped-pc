@@ -39,14 +39,17 @@ In `src/wrappedpc/`:
 | `web/cards.js` | The story: every card, chapter and guess, and the exported picture |
 | `web/motion.js`, `web/art.js` | Animations and drawings |
 | `web/app.js` | Screens and controls |
-| `web/i18n.js` | Every text, in both languages, with the same keys |
+| `web/lang/*.json` | Every text, one file per language, all with the same keys |
+| `web/i18n.js` | List of languages, and how each writes numbers, dates and hours |
+| `web/stamp.js` | Draws the trails on the graphics card, or without it when there is none |
+| `web/air.js` | Background glow, light spill and grain |
 
 A card's `draw(x, T, s)` must settle into a readable picture when `s` is large:
 people who ask their system for less motion see that picture straight away.
 
 ## Requirements
 
-- Windows and macOS, English and French.
+- Windows and macOS, in the seven languages of `web/lang`; both READMEs in step.
 - User data is processed locally and never sent anywhere.
 - The interface must not load remote files (fonts, scripts, images): bundle them.
 - No real personal data in code, tests, logs or screenshots.

@@ -1,5 +1,7 @@
-import {t, num, setLang, getLang} from './i18n.js';
-import {INK, WHITE, PAL, SOFT, ease, clamp, ramp, fit, setFont, text, trail, setDetail, getDetail} from './art.js';
+import {t, num, setLang, getLang, loadLanguages, LANGS} from './i18n.js';
+import {useGraphicsCard, setResolution, setStamping} from './stamp.js';
+import {backdrop, bloom, dust} from './air.js';
+import {INK, WHITE, PAL, SOFT, ease, clamp, ramp, sheen, fit, setFont, text, trail, setDetail, getDetail} from './art.js';
 import {burst} from './motion.js';
 import {buildCards, drawSummary, FACE_PAL} from './cards.js';
 
@@ -15,17 +17,18 @@ const api = async (action, body = {}) => {
 const ENTER = 1.7;          // seconds for the other screens to unfold
 const SWAP = .75;           // seconds for the previous card to leave
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-const stage = $('stage'), x = stage.getContext('2d');
+const stage = $('stage'), x = stage.getContext('2d', {alpha: false});
 let screen = 'wait', boot = null, data = null, cards = [], index = 0, notice = null;
 let started = performance.now(), clock = 0, last = performance.now(), paused = false, dirty = true;
-let answered = null, snapshot = null, swapStart = 0, direction = 1, scanCount = 0, scanShown = 0, scanPhase = 'files', scanId = 0, quality = 1, slow = 0;
+let answered = null, snapshot = null, swapStart = 0, direction = 1, scanCount = 0, scanShown = 0, scanPhase = 'files', scanId = 0, quality = 1;
+
+const memory = document.createElement('canvas'), memoryX = memory.getContext('2d', {alpha: false});
 
 // ---------- drawing
 function place() {                       // a 1920x1080 scene centred in the window, whatever its shape
   const k = Math.min(stage.width / 1920, stage.height / 1080);
   x.setTransform(k, 0, 0, k, (stage.width - 1920 * k) / 2, (stage.height - 1080 * k) / 2);
 }
-function clear() { x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = INK; x.fillRect(0, 0, stage.width, stage.height); }
 function resize() {
   const d = Math.min(2, devicePixelRatio || 1) * quality, w = Math.round(innerWidth * d), h = Math.round(innerHeight * d);
   if (stage.width !== w || stage.height !== h) { stage.width = w; stage.height = h; dirty = true; }
@@ -57,12 +60,12 @@ const SCENES = {
     for (let i = 22; i > 0; i--) {
       const q = i / 22 * g;
       x.beginPath(); x.roundRect(r.left + q * 120 + Math.sin(q * 4 + T * .6) * q * 40, r.top - q * 130 + Math.sin(q * 5 + T * .5) * q * 22, r.width, r.height, 16);
-      x.fillStyle = ramp(pal, 1 - i / 23); x.fill(); x.lineWidth = 3; x.strokeStyle = INK; x.stroke();
+      x.fillStyle = sheen(x, pal, 1 - i / 23, r.top, r.bottom); x.fill(); x.lineWidth = 3; x.strokeStyle = INK; x.stroke();
     }
   },
 };
 function leaving(now) {                  // the previous card slides off as a window trail
-  const v = (now - swapStart) / 1000 / SWAP;
+  const v = Math.max(0, now - swapStart) / 1000 / SWAP;
   if (!snapshot || v >= 1) { snapshot = null; return; }
   const W = stage.width, H = stage.height, n = 12;
   x.setTransform(1, 0, 0, 1, 0, 0);
@@ -76,8 +79,33 @@ function leaving(now) {                  // the previous card slides off as a wi
     x.restore();
   }
 }
+// Slower computers get a lighter picture rather than a jerky one.
+const LEVELS = [
+  {card: true, sharp: 1, bloom: true, dust: true, detail: 1, quality: 1},
+  {card: true, sharp: .7, bloom: false, dust: true, detail: 1, quality: 1},
+  {card: false, sharp: 1, bloom: false, dust: false, detail: .8, quality: 1},
+  {card: false, sharp: 1, bloom: false, dust: false, detail: .6, quality: .8},
+  {card: false, sharp: 1, bloom: false, dust: false, detail: .45, quality: .65},
+];
+const TOO_SLOW = .0205;                  // seconds per picture, a little under 50 a second
+let level, spent = 0, drawn = 0, tries = [], settled = false;
+function setLevel(n) { level = n; const l = LEVELS[n]; setStamping(l.card); setResolution(l.sharp); setDetail(l.detail); quality = l.quality; spent = drawn = 0; }
+setLevel(useGraphicsCard(stage) ? 0 : 2);
+function pace(dt) {
+  if (settled) return;
+  spent += dt; drawn++;
+  if (spent < 1.2) return;
+  const mean = spent / drawn; spent = drawn = 0;
+  if (mean < TOO_SLOW) return;
+  tries.push([mean, level]);
+  // Three levels without any gain: the screen itself is slow (battery saver), so give the quality back.
+  if (tries.length === 3 && mean > tries[0][0] * .9) { setLevel(tries[0][1]); settled = true; return; }
+  if (level < LEVELS.length - 1) setLevel(level + 1); else settled = true;
+}
+let shown = [];
 function frame(now) {
-  const dt = Math.min(.1, (now - last) / 1000); last = now;
+  requestAnimationFrame(frame);          // asked for first: an error in one picture must never freeze the program
+  const dt = Math.min(.1, Math.max(0, now - last) / 1000); last = now;
   const still = reduced.matches;
   if (screen === 'cards' && !paused && !still && !document.hidden) {
     clock += dt;
@@ -85,18 +113,20 @@ function frame(now) {
   }
   resize();
   if (!still || dirty) {
-    const since = (now - started) / 1000;
-    clear(); SCENES[screen](still ? 1.2 : now / 1000, still ? 9 : since / ENTER, still);
+    // `now` is the start of the picture: a card opened since then has not begun, not less than begun.
+    const since = Math.max(0, now - started) / 1000;
+    x.reset?.(); x.lineJoin = 'round'; x.setTransform(1, 0, 0, 1, 0, 0); backdrop(x, still ? 1.2 : now / 1000, still);
+    SCENES[screen](still ? 1.2 : now / 1000, still ? 9 : since / ENTER, still);
+    if (LEVELS[level].bloom) bloom(x);
+    if (LEVELS[level].dust) dust(x, still);
     if (!still) leaving(now);
     dirty = false;
-    // Slower computers get a lighter picture rather than a jerky one.
-    if (!still && dt > .034 && since > 1) { if (++slow > 25) { slow = 0; if (getDetail() > .5) setDetail(getDetail() * .75); else if (quality > .5) quality *= .8; } } else slow = Math.max(0, slow - .3);
+    if (!still && since > .3) pace(dt);
   }
   // One bar per chapter, plus one for the picture.
   const here = screen === 'cards' ? cards[index].chapter : Infinity, mates = cards.filter(c => c.chapter === here), first = cards.indexOf(mates[0]);
   const part = mates.length ? (index - first + (still ? 1 : Math.min(1, clock / cards[index].time))) / mates.length : 0;
-  document.querySelectorAll('#bars b').forEach((b, i) => { b.style.transform = `scaleX(${i < here ? 1 : i > here ? 0 : part})`; });
-  requestAnimationFrame(frame);
+  document.querySelectorAll('#bars b').forEach((b, i) => { const v = Math.round((i < here ? 1 : i > here ? 0 : part) * 1000) / 1000; if (shown[i] !== v) { shown[i] = v; b.style.transform = `scaleX(${v})`; } });
 }
 
 // ---------- screens
@@ -109,15 +139,14 @@ function show(name, focus = true) {
   $('quiz').hidden = name !== 'cards' || !cards[index].quiz; answered = null;
   $('bars').hidden = $('nav').hidden; $('badge').hidden = $('nav').hidden || !data?.demo;
   $('bars').replaceChildren(...($('bars').hidden ? [] : Array.from({length: cards.at(-1).chapter + 2}, () => { const i = document.createElement('i'); i.append(document.createElement('b')); return i; })));
-  started = performance.now();
+  started = performance.now(); shown = [];
   words();
   if (focus) $(name)?.querySelector('h1')?.focus();
 }
 function words() {                       // everything that depends on the language
   document.documentElement.lang = getLang();
   document.querySelectorAll('[data-t]').forEach(e => { e.textContent = t(e.dataset.t); });
-  document.querySelectorAll('[data-lang]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === getLang()));
-  $('lang').setAttribute('aria-label', t('nav.lang'));
+  $('lang').value = getLang(); $('lang').setAttribute('aria-label', t('nav.lang'));
   for (const [id, key] of [['prev', 'nav.prev'], ['next', 'nav.next'], ['pause', paused ? 'nav.play' : 'nav.pause']]) { $(id).setAttribute('aria-label', t(key)); $(id).title = t(key); }
   document.querySelectorAll('#folders span, #browsers span').forEach(s => { if (s.dataset.key) s.textContent = t(s.dataset.key) + (s.dataset.absent ? ` (${t('setup.absent')})` : ''); });
   $('setupError').textContent = ''; $('saveState').textContent = '';
@@ -143,18 +172,23 @@ function quizWords() {
   const {key, best, options, label} = cards[index].quiz;
   $('quizTitle').textContent = t(`quiz.${key}`);
   $('quizSaid').textContent = answered ? t(answered.right ? 'quiz.right' : 'quiz.wrong') : t('quiz.hint');
-  $('choices').replaceChildren(...options.map(o => {
-    const b = document.createElement('button'); b.type = 'button'; b.textContent = label(o); b.disabled = !!answered;
-    if (answered?.choice === o) b.className = answered.right ? 'right' : 'wrong';
-    b.onclick = () => {                  // the card that follows gives the answer
-      const card = index;
-      answered = {choice: o, right: o === best, at: performance.now()}; quizWords(); $('live').textContent = $('quizSaid').textContent; dirty = true;
-      setTimeout(() => { if (screen === 'cards' && index === card) step(1); }, 1500);
-    };
-    return b;
-  }));
+  const box = $('choices');              // the buttons stay in place when the language changes
+  if (box.dataset.card !== String(index) || !box.children.length) {
+    box.dataset.card = index;
+    box.replaceChildren(...options.map(o => {
+      const b = document.createElement('button'), card = index; b.type = 'button';
+      b.onclick = () => {                // the card that follows gives the answer
+        answered = {choice: o, right: o === best, at: performance.now()}; quizWords(); $('live').textContent = $('quizSaid').textContent; dirty = true;
+        setTimeout(() => { if (screen === 'cards' && index === card) step(1); }, 1500);
+      };
+      return b;
+    }));
+  }
+  options.forEach((o, i) => {
+    const b = box.children[i], picked = answered?.choice === o;
+    b.textContent = label(o); b.disabled = !!answered; b.className = picked ? answered.right ? 'right' : 'wrong' : '';
+  });
 }
-
 function chip(box, value, key, label, {checked = true, disabled = false, title = ''} = {}) {
   const l = document.createElement('label'), i = document.createElement('input'), s = document.createElement('span');
   i.type = 'checkbox'; i.value = value; i.checked = checked; i.disabled = disabled; l.title = title;
@@ -204,7 +238,7 @@ async function scan() {
   }
 }
 function receive(result) {
-  data = result; cards = buildCards(data); $('showSite').checked = false;   // consent is asked again every time
+  data = result; cards = buildCards(data); $('choices').replaceChildren(); $('showSite').checked = false;   // consent is asked again every time
   if (!data.files && !data.web) { notice = {kind: 'empty'}; return show('notice'); }
   if (data.problems.length) { notice = {kind: 'partial'}; return show('notice'); }
   play();
@@ -225,8 +259,8 @@ function step(by) {
   const from = screen === 'share' ? cards.length : index, to = clamp(from + by, 0, cards.length);
   if (to === from) return;
   if (!reduced.matches) {
-    snapshot = document.createElement('canvas'); snapshot.width = stage.width; snapshot.height = stage.height;
-    snapshot.getContext('2d').drawImage(stage, 0, 0); swapStart = performance.now(); direction = Math.sign(by);
+    if (memory.width !== stage.width || memory.height !== stage.height) { memory.width = stage.width; memory.height = stage.height; }
+    memoryX.drawImage(stage, 0, 0); snapshot = memory; swapStart = performance.now(); direction = Math.sign(by);
   }
   clock = 0; index = to;
   if (to === cards.length) show('share'); else show('cards');
@@ -250,7 +284,9 @@ async function save() {
 }
 
 // ---------- controls
-document.querySelectorAll('[data-lang]').forEach(b => { b.onclick = () => { setLang(b.dataset.lang); words(); }; });
+$('lang').append(...Object.entries(LANGS).map(([code, {name}]) => { const o = new Option(name, code); o.lang = code; return o; }));
+// The keyboard goes back to the cards: space must pause, not open the list again.
+$('lang').onchange = e => { setLang(e.target.value); e.target.blur(); words(); };
 $('setup').querySelector('form').onsubmit = e => { e.preventDefault(); scan(); };
 $('path').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('typedOk').click(); } };
 $('typedOk').onclick = async () => addFolder(await call('folder', {path: $('path').value}));
@@ -265,7 +301,7 @@ $('again').onclick = () => { data = null; show('setup'); };
 $('quit').onclick = async () => { await call('leave'); notice = {kind: 'lost'}; show('notice'); };
 stage.onclick = e => { if (screen === 'cards') step(e.clientX < innerWidth * .3 ? -1 : 1); };
 addEventListener('keydown', e => {
-  if (screen !== 'cards' && screen !== 'share') return;
+  if (e.target instanceof HTMLSelectElement || (screen !== 'cards' && screen !== 'share')) return;
   if (e.key === 'ArrowRight') step(1); else if (e.key === 'ArrowLeft') step(-1);
   else if (e.key === ' ' && screen === 'cards' && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); setPaused(!paused); }
 });
@@ -274,7 +310,7 @@ reduced.onchange = () => { if (screen !== 'wait') show(screen, false); };
 setInterval(() => { if (screen !== 'notice' || notice.kind !== 'lost') api('ping').catch(() => { notice = {kind: 'lost'}; show('notice'); }); }, 20000);
 
 // ---------- start
-await Promise.all(['600 40px Anybody', '900 40px Anybody'].map(f => document.fonts.load(f, 'Aé1')));
+await Promise.all(['600 40px Anybody', '900 40px Anybody', '900 extra-expanded 40px Anybody'].map(f => document.fonts.load(f, 'Aé1')).concat(loadLanguages()));
 boot = await call('boot');
 if (boot) { setLang(boot.lang); fillSetup(); show('setup', false); }
 requestAnimationFrame(frame);

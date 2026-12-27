@@ -50,7 +50,7 @@ Aucune version n'est encore publiée : les fichiers se fabriquent pour l'instant
 2. Regarde les cartes. Elles défilent toutes seules ; utilise les flèches à l'écran ou du clavier, ou un clic, et la barre d'espace pour la pause.
 3. Enregistre la dernière carte en image, si tu veux.
 
-La langue suit ton système : français s'il est en français, anglais sinon. Le bouton FR/EN permet d'en changer à tout moment.
+Sept langues : français, anglais, espagnol, portugais du Brésil, allemand, italien et néerlandais. Le programme suit la langue de ton système, ou passe en anglais si elle n'est pas dans la liste. Le menu en haut à droite permet d'en changer à tout moment.
 
 ## Ce qui est lu, et ce qui ne l'est pas
 

@@ -71,7 +71,7 @@ def check(app: App) -> int:
     import webview  # noqa: F401
     base = f"http://127.0.0.1:{app.port}/"
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    for name in ("index.html", "app.js", "fonts/anybody-latin.woff2"):
+    for name in ("index.html", "app.js", "lang/es.json", "fonts/anybody-latin.woff2"):
         if opener.open(base + name, timeout=10).status != 200:
             return 1
     request = urllib.request.Request(base + "api/demo", b"{}", {"X-Token": app.token})

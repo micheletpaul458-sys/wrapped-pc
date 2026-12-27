@@ -50,7 +50,7 @@ No version has been released yet: for now, the files are built from the **Action
 2. Watch the cards. They move on by themselves; use the arrows, the arrow keys or a click, and the space bar to pause.
 3. Save the last card as a picture, if you like.
 
-The language follows your system: French if it is set to French, English otherwise. The FR/EN button changes it at any time.
+Seven languages: English, French, Spanish, Brazilian Portuguese, German, Italian and Dutch. The program follows your system's language, or uses English if it is not in the list. The menu at the top right changes it at any time.
 
 ## What is read, and what is not
 

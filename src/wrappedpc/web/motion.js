@@ -1,6 +1,6 @@
 // How things move. Every function settles into a readable picture when `s` (seconds since the card began) is large,
 // which is also what people who asked for less motion see straight away.
-import {INK, WHITE, clamp, ease, ramp, fit, setFont, text, solidText, trail, disc, pointer, getDetail} from './art.js';
+import {INK, WHITE, clamp, ease, ramp, fit, setFont, text, solidText, trail, disc, getDetail, put, flush, measure, rampRGB, WHITE_RGB, textShape, pointerShape} from './art.js';
 
 export const at = (s, from, length) => clamp((s - from) / length);
 /** 0 to 1 with an overshoot, then rest. */
@@ -42,16 +42,15 @@ export function letters(x, str, X, Y, size, pal, s, {how = 'above', gap = .07, w
   setFont(x, size, 900, wide);
   if (s > total) return solidText(x, str, X, Y, Math.min(12, size * .06));
   [...str].forEach((c, i, all) => {
-    const u = s - delay - i * gap;
+    const end = measure(all.slice(0, i + 1).join(''), size, 900, wide), w = measure(c, size, 900, wide), left = X + end - w, u = s - delay - i * gap;
     if (u <= 0 || !c.trim()) return;
-    const left = X + x.measureText(all.slice(0, i + 1).join('')).width - x.measureText(c).width, w = x.measureText(c).width;
-    echo(u, 9, .028, (v, k) => {
-      const [dx, dy, scale, angle] = enter(1 - spring(v), i);
-      x.save(); x.translate(left + w / 2 + dx, Y - size * .35 + dy); x.rotate(angle); x.scale(scale, scale);
-      x.textAlign = 'center'; x.lineJoin = 'round'; x.lineWidth = Math.min(12, size * .06); x.strokeStyle = INK; x.strokeText(c, 0, size * .35);
-      x.fillStyle = k === 1 ? WHITE : ramp(pal, k); x.fillText(c, 0, size * .35); x.restore();
+    const letter = textShape(c, size, {wide, line: Math.min(12, size * .06), centred: true});
+    echo(u, 11, .024, (v, k) => {
+      const [dx, dy, scale, angle] = enter(1 - spring(v), i), ox = Math.sin(angle) * size * .35, oy = Math.cos(angle) * size * .35;
+      put(letter, left + w / 2 + dx - ox * scale, Y - size * .35 + dy + oy * scale, k === 1 ? WHITE_RGB : rampRGB(pal, k), {angle, sx: scale, lit: k === 1 ? 0 : 1});
     });
   });
+  flush(x);
 }
 /** The signature: letters slam in, then the long trail unfolds behind them. */
 export function hero(x, str, X, Y, max, size, pal, path, s, {how, n, delay = 0, after = .55} = {}) {
@@ -65,20 +64,15 @@ export function hero(x, str, X, Y, max, size, pal, path, s, {how, n, delay = 0, 
 /** Mouse pointers thrown in every direction. */
 export function burst(x, cx, cy, s, pal, n = 34, power = 1) {
   if (s <= 0 || s > 2.6) return;
+  const arrow = pointerShape(60);
   for (let i = 0; i < n * getDetail(); i++) {
     const a = rnd(i) * Math.PI * 2, v = (650 + 1000 * rnd(i, 1)) * power, size = 30 + 46 * rnd(i, 2);
     echo(s, 5, .035, (u, k) => {
       const e = 1 - Math.exp(-2.2 * u);
-      pointer(x, cx + Math.cos(a) * v * e, cy + Math.sin(a) * v * e * .8 + 520 * u * u, size * (.5 + .5 * k), a + u * 3, ramp(pal, k * .6 + .4 * rnd(i, 3)));
+      put(arrow, cx + Math.cos(a) * v * e, cy + Math.sin(a) * v * e * .8 + 520 * u * u, rampRGB(pal, k * .6 + .4 * rnd(i, 3)), {angle: a + u * 3, sx: size / 60 * (.5 + .5 * k), alpha: Math.min(1, (2.6 - s) * 2)});
     });
   }
-}
-/** A small computer window centred on the origin. */
-export function pane(x, w, h, color) {
-  x.beginPath(); x.roundRect(-w / 2, -h / 2, w, h, Math.min(16, w * .1)); x.fillStyle = color; x.fill();
-  x.lineWidth = 5; x.strokeStyle = INK; x.stroke();
-  x.beginPath(); x.moveTo(-w / 2, -h / 2 + h * .22); x.lineTo(w / 2, -h / 2 + h * .22); x.stroke();
-  for (let i = 0; i < 2; i++) disc(x, -w / 2 + h * (.13 + i * .13), -h / 2 + h * .11, h * .038, INK);
+  flush(x);
 }
 export function placed(x, X, Y, angle, scale, fn) { x.save(); x.translate(X, Y); x.rotate(angle); x.scale(scale, scale); fn(); x.restore(); }
 /** Text that rises into place. */

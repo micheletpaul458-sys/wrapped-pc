@@ -1,7 +1,7 @@
 // What each card says and draws. A card exists only if its data exists.
 import {t, num, pct, month, monthIn, hour, day, size, clock, weekday, dayMonth} from './i18n.js';
-import {PAL, WHITE, SOFT, INK, FACE_PAL, FACE_KEYS, clamp, ease, mix, ramp, fit, setFont, text, solidText, trail, stack, face, columns, disc, pointer} from './art.js';
-import {at, spring, bounce, rnd, echo, shake, letters, hero, burst, pane, placed, rise} from './motion.js';
+import {PAL, WHITE, SOFT, INK, FACE_PAL, FACE_KEYS, clamp, ease, mix, ramp, fit, setFont, text, solidText, trail, stack, face, columns, disc, put, flush, measure, rampRGB, WHITE_RGB, sheen, textShape, discShape, tileShape, paneShape, pathShape} from './art.js';
+import {at, spring, bounce, rnd, echo, shake, letters, hero, burst, placed, rise} from './motion.js';
 
 const TAU = Math.PI * 2;
 // Shapes of the long trails. T sways them for ever, g unfolds them.
@@ -79,7 +79,7 @@ export function buildCards(d) {
       });
     }
     if (f.topWeekday !== null) add(() => `${weekday(f.topWeekday)}. ${t('card.weekday', {n: num(f.weekdays[f.topWeekday])})}`, (x, T, s) => {
-      const max = Math.max(...f.weekdays);
+      const max = Math.max(...f.weekdays), tile = tileShape(136, 72, 14, 4);
       f.weekdays.forEach((n, i) => {           // a race: seven windows dash along their lanes
         const Y = 142 + i * 96, best = i === f.topWeekday, u = at(s, .35, 2.4), pal = PAL[['sunset', 'dawn', 'ember', 'candy', 'garden', 'lagoon', 'rainbow'][i]];
         const run = clamp(mix(u ** (1 + rnd(i) * 1.4), ease(u), u) + Math.sin(u * 9 + i * 2) * .06 * (1 - u) * u * 4), head = 330 + 1390 * n / max * run;
@@ -87,9 +87,9 @@ export function buildCards(d) {
         const count = Math.ceil((head - 330) / 24);
         for (let k = 0; k <= count; k++) {
           const X = mix(330, head, count ? k / count : 1), front = k === count;
-          x.beginPath(); x.roundRect(X - 8, Y - 38 + Math.sin(T * 2 + X * .012 + i) * 5, 136, 72, 14);
-          x.fillStyle = front ? (best ? WHITE : ramp(pal, .95)) : ramp(pal, k / count * .85); x.fill(); x.lineWidth = 4; x.strokeStyle = INK; x.stroke();
+          put(tile, X + 60, Y - 2 + Math.sin(T * 2 + X * .012 + i) * 5, front && best ? WHITE_RGB : rampRGB(pal, front ? .95 : k / count * .85), {lit: front ? .3 : 1});
         }
+        flush(x);
         const b = Math.sin(T * 2 + head * .012 + i) * 5; fit(x, num(Math.round(n * run)), 112, 34, 800); text(x, num(Math.round(n * run)), head + 60, Y + 10 + b, INK, 'center');
       });
       burst(x, 1720, 142 + f.topWeekday * 96, s - 2.75, PAL.sunset, 30);
@@ -101,8 +101,9 @@ export function buildCards(d) {
       for (let i = 0; i < n; i++) {            // the day's files pile up
         const delay = .25 + i / n * 2, X = 1090 + rnd(i) * 660, Y = 860 - i / n * 590 + rnd(i, 1) * 60, a = (rnd(i, 2) - .5) * .7;
         if (s < delay) continue;
-        echo(s - delay, s - delay < .7 ? 4 : 0, .03, (u, k) => placed(x, X, Y - 1000 * (1 - bounce(u / .9)), a + (1 - bounce(u / .9)) * 2, 1, () => pane(x, 210, 146, k === 1 ? ramp(PAL.dawn, .12 + .88 * i / n) : ramp(PAL.dawn, k * .5))));
+        echo(s - delay, s - delay < .9 ? 6 : 0, .024, (u, k) => put(paneShape(210, 146), X, Y - 1000 * (1 - bounce(u / .9)), rampRGB(PAL.dawn, k === 1 ? .12 + .88 * i / n : k * .5), {angle: a + (1 - bounce(u / .9)) * 2}));
       }
+      flush(x);
       shake(x, s, 2.3, 24);
       const v = Math.round(f.record.count * ease(at(s, .2, 2.1))), full = fit(x, num(f.record.count), 880, 420, 900, true);
       setFont(x, full, 900, true); solidText(x, num(v), 106, 560, 30);
@@ -110,14 +111,13 @@ export function buildCards(d) {
       if (s > 1.6) letters(x, dayMonth(f.record.date), 110, 860, fit(x, dayMonth(f.record.date), 900, 130, 900, true), PAL.dawn, s - 1.6, {how: 'left', gap: .03});
     });
     if (f.streak) add(() => `${t('card.days', {n: num(f.streak.days)})} ${t('card.streak')}. ${range(f.streak)}`, (x, T, s) => {
-      const n = Math.min(f.streak.days, 70), step = 1690 / n, wide = Math.min(110, step * .82);
+      const n = Math.min(f.streak.days, 70), step = 1690 / n, wide = Math.min(110, step * .82), tile = tileShape(wide, 160, Math.min(16, wide * .3), Math.min(5, wide * .2));
       for (let i = 0; i < n; i++) {            // one tile per day, chained along a wave
         const u = s - .2 - i / n * 1.9; if (u <= 0) continue;
         const e = spring(u), jump = Math.max(0, Math.sin((T * 1.4 - i / n * 5) % TAU)) ** 8;
-        for (let j = 3; j >= 0; j--) placed(x, 116 + (i + .5) * step + j * 7, 300 + Math.sin(i / n * 9 + T * .8) * 80 - j * 13 - jump * 70, (1 - e) * 2, Math.max(0, e), () => {
-          x.beginPath(); x.roundRect(-wide / 2, -80, wide, 160, Math.min(16, wide * .3)); x.fillStyle = j ? ramp(PAL.garden, .6 - j * .18) : ramp(PAL.garden, .25 + .75 * i / n); x.fill(); x.lineWidth = Math.min(5, wide * .2); x.strokeStyle = INK; x.stroke();
-        });
+        for (let j = 7; j >= 0; j--) put(tile, 116 + (i + .5) * step + j * 4, 300 + Math.sin(i / n * 9 + T * .8) * 80 - j * 10 - jump * 70, rampRGB(PAL.garden, j ? .7 - j * .09 : .25 + .75 * i / n), {angle: (1 - e) * 2, sx: Math.max(0, e)});
       }
+      flush(x);
       const label = t('card.days', {n: num(Math.max(1, Math.round(f.streak.days * at(s, .2, 1.9))))}), full = fit(x, t('card.days', {n: num(f.streak.days)}), 1500, 330, 900, true);
       shake(x, s, 2.1, 22); setFont(x, full, 900, true); solidText(x, label, 106, 780, 20);
       rise(x, t('card.streak'), 116, 895, s, .8); rise(x, range(f.streak), 116, 970, s, 2, {size: 42, weight: 600, color: SOFT});
@@ -131,24 +131,24 @@ export function buildCards(d) {
       }
       for (let i = 0; i < 4; i++) {            // z z z
         const u = ((T * .22 + i / 4) % 1), e = ease(at(s, 1.4, .8));
-        for (let j = 6; j >= 0; j--) { const v = Math.max(0, u - j * .012); setFont(x, 60 + 150 * v, 900, true); x.globalAlpha = e * Math.min(1, u * 5, (1 - u) * 4); x.lineWidth = 6; x.strokeStyle = INK; x.textAlign = 'center'; const X = 1580 + v * 190 + Math.sin(v * 9) * 45, Y = 400 - v * 270; x.strokeText('z', X, Y); text(x, 'z', X, Y, j ? ramp(PAL.lagoon, .9 - j * .12) : WHITE, 'center'); }
-        x.globalAlpha = 1;
+        for (let j = 6; j >= 0; j--) { const v = Math.max(0, u - j * .012); put(textShape('z', 200, {line: 8, centred: true}), 1580 + v * 190 + Math.sin(v * 9) * 45, 400 - v * 270, j ? rampRGB(PAL.lagoon, .9 - j * .12) : WHITE_RGB, {sx: .3 + .75 * v, alpha: e * Math.min(1, u * 5, (1 - u) * 4), lit: j ? 1 : .3}); }
       }
+      flush(x);
       hero(x, t('card.days', {n: num(f.pause.days)}), 106, 780, 1500, 330, PAL.lagoon, short(T * .5), s, {how: 'below', delay: .5, n: 24});
       rise(x, t('card.pause'), 116, 895, s, 1.4); rise(x, range(f.pause), 116, 970, s, 1.8, {size: 42, weight: 600, color: SOFT});
     });
     if (f.days) add(() => `${num(f.activeDays)} ${t('card.year', {n: num(f.days.length)})}`, (x, T, s) => {
-      const max = Math.max(...f.days), lead = s / 3 * f.days.length; let i = 0;
+      const day1 = tileShape(42, 46, 10, 0), max = Math.max(...f.days), lead = s / 3 * f.days.length; let i = 0;
       for (let m = 0; m < 12; m++) {           // the year lights up, day after day
         rise(x, month(m, 'short'), 116, 142 + m * 58, s, m * .22, {size: 32, max: 120, weight: 600, color: SOFT});
         for (let dd = 0; new Date(d.year, m, dd + 1).getMonth() === m; dd++, i++) {
           if (i > lead) continue;
           const u = spring((lead - i) / 40), v = f.days[i], X = 275 + dd * 50, Y = 130 + m * 58, ripple = Math.sin(Math.hypot(X - 960, (Y - 450) * 1.4) * .012 - T * 2.4), z = Math.max(0, u) * (1 + ripple * .11);
           if (!v) { disc(x, X, Y, 5, '#4a4854'); continue; }
-          const c = ramp(PAL.sunset, .12 + .88 * Math.sqrt(v / max));
-          placed(x, X, Y, 0, z, () => { x.beginPath(); x.roundRect(-21, -23, 42, 46, 10); x.fillStyle = i > lead - 6 ? WHITE : c; x.fill(); });
+          put(day1, X, Y, i > lead - 6 ? WHITE_RGB : rampRGB(PAL.sunset, .12 + .88 * Math.sqrt(v / max)), {sx: z, lit: .8});
         }
       }
+      flush(x);
       const n = num(Math.round(f.activeDays * at(s, 0, 3))), full = fit(x, num(f.activeDays), 520, 170, 900, true); setFont(x, full, 900, true); solidText(x, n, 106, 985);
       const X = 150 + x.measureText(num(f.activeDays)).width;
       rise(x, t('card.year', {n: num(f.days.length)}), X, 885, s, .6, {size: 54, max: 1000}); rise(x, t('card.yearSub'), X, 947, s, 1, {size: 34, max: 1800 - X, weight: 600, color: SOFT});
@@ -168,7 +168,8 @@ export function buildCards(d) {
       const e = ease(at(s, .1, 2.6));          // the moon crosses the sky
       for (let j = 44; j >= 0; j--) {
         const v = e - j * .019 * e, X = mix(-200, 1540, v), Y = 760 - Math.sin(v * 1.75) * 450 + Math.sin(T * .6 + j * .1) * 8, r = 150 - j * 1.6;
-        disc(x, X, Y, r + 4, INK); disc(x, X, Y, r, j ? ramp(PAL.lagoon, .95 - j / 46) : WHITE);
+        put(discShape(150), X, Y, j ? rampRGB(PAL.lagoon, .95 - j / 46) : WHITE_RGB, {sx: r / 150, lit: j ? 1 : .3});
+        if (!j) flush(x);
         if (!j) for (const [a, b, c] of [[-50, -40, 30], [45, 20, 42], [-30, 62, 20]]) disc(x, X + a, Y + b, c, '#ded8c8');
       }
       hero(x, clock(f.latest.hour, f.latest.minute), 106, 790, 1300, 340, PAL.lagoon, short(T), s, {how: 'spin', delay: 1, n: 26});
@@ -197,7 +198,7 @@ export function buildCards(d) {
     const u = bounce(s / 1.1), hit = s - .44, squash = hit > 0 ? Math.exp(-5 * hit) * Math.cos(hit * 22) : 0;
     shake(x, s, .44, 60);
     for (let j = 9; j >= 0; j--) {             // the floor gives way under the weight
-      const sink = Math.exp(-j * .25) * squash * 60, wide = 1688 - j * 90; x.beginPath(); x.roundRect(116 + j * 45, 590 + j * 24 + sink, wide, 60, 20); x.fillStyle = ramp(PAL.ember, .95 - j * .1); x.fill(); x.lineWidth = 6; x.strokeStyle = INK; x.stroke();
+      const sink = Math.exp(-j * .25) * squash * 60, wide = 1688 - j * 90; x.beginPath(); x.roundRect(116 + j * 45, 590 + j * 24 + sink, wide, 60, 20); x.fillStyle = sheen(x, PAL.ember, .95 - j * .1, 590 + j * 24 + sink, 650 + j * 24 + sink); x.fill(); x.lineWidth = 6; x.strokeStyle = INK; x.stroke();
     }
     const label = size(f.bytes), full = fit(x, label, 1560, 440, 900, true), wide = x.measureText(label).width;
     echo(s, s < 1.2 ? 14 : 0, .022, (v, k) => placed(x, 960, 590 - 1100 * (1 - bounce(v / 1.1)), 0, 1, () => {
@@ -209,8 +210,9 @@ export function buildCards(d) {
   if (f?.biggest) add(() => `${t('card.biggest')}: ${f.biggest.name}, ${size(f.biggest.bytes)}`, (x, T, s) => {
     for (let j = 20; j >= 0; j--) {            // a window that keeps growing
       const e = spring((s - .1 - (20 - j) * .035) * .8), a = Math.sin(j * .16 + T * .5) * j * .012, k = (.16 + .84 * (1 - j / 26)) * Math.max(0, e);
-      placed(x, 730 + j * 44 + Math.sin(j * .3 + T * .6) * j * 5, 545 - j * 19, a, k, () => pane(x, 1200, 540, j ? ramp(PAL.candy, 1 - j / 21) : WHITE));
+      put(paneShape(1200, 540), 730 + j * 44 + Math.sin(j * .3 + T * .6) * j * 5, 545 - j * 19, j ? rampRGB(PAL.candy, 1 - j / 21) : WHITE_RGB, {angle: a, sx: k, lit: j ? 1 : .15});
     }
+    flush(x);
     const label = size(f.biggest.bytes), e = spring(s - 1); if (e > 0) placed(x, 730, 600, 0, e, () => { const z = fit(x, label, 1050, 290, 900, true); text(x, label, 0, z * .36, INK, 'center'); });
     rise(x, t('card.biggest'), 116, 890, s, 1.2, {size: 46, weight: 600, color: SOFT});
     if (s > 1.4) { const n = named(x, f.biggest.name, 1210, 84, 44, 900); x.globalAlpha = ease((s - 1.4) / .6); text(x, n, 114, 985); x.globalAlpha = 1; }
@@ -222,8 +224,9 @@ export function buildCards(d) {
       for (let i = 0; i < n; i++) {            // pictures fly out of the lens
         const u = s - .55 - i * .05; if (u <= 0) continue;
         const a = i * 2.4, r = 260 + 330 * Math.sqrt((i + 1) / n);
-        echo(u, u < .8 ? 6 : 0, .03, (v, k) => { const e = spring(v * .9); placed(x, 1340 + Math.cos(a) * r * 1.05 * e, 460 + Math.sin(a) * r * .72 * e, a * .3 + Math.sin(T * .8 + i) * .08 + (1 - e) * 4, clamp(v * 3), () => pane(x, 190, 134, ramp(PAL.garden, k === 1 ? .25 + .75 * i / n : k * .4))); });
+        echo(u, u < .8 ? 6 : 0, .03, (v, k) => { const e = spring(v * .9); put(paneShape(190, 134), 1340 + Math.cos(a) * r * 1.05 * e, 460 + Math.sin(a) * r * .72 * e, rampRGB(PAL.garden, k === 1 ? .25 + .75 * i / n : k * .4), {angle: a * .3 + Math.sin(T * .8 + i) * .08 + (1 - e) * 4, sx: clamp(v * 3)}); });
       }
+      flush(x);
       for (let j = 7; j >= 0; j--) disc(x, 1340 + Math.sin(T * .5 + j * .4) * j * 3, 460, (230 - (7 - j) * 26) * spring(s * 1.2), j === 7 ? WHITE : j % 2 ? ramp(PAL.garden, j / 7) : INK);
       disc(x, 1375, 425, 22 * ease(s), WHITE);
       const flash = s > .5 && s < 1.3 ? .4 * Math.exp(-5 * (s - .5)) : 0; if (flash > .01) { x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = `rgba(255,250,240,${flash})`; x.fillRect(0, 0, 9999, 9999); x.restore(); }
@@ -238,8 +241,9 @@ export function buildCards(d) {
       const label = word, step = x.measureText(label).width + 70, off = (T * 130 * dir + dir * (1 - e) * -2600) % step;
       for (let k = -1; k * step < 1920 + 2 * step; k++) {
         const X = off + k * step;
-        for (let j = 5; j >= 0; j--) { x.lineWidth = 6; x.strokeStyle = INK; x.lineJoin = 'round'; x.textAlign = 'left'; x.strokeText(label, X - dir * j * 9, Y - j * 5); text(x, label, X - dir * j * 9, Y - j * 5, j ? ramp(PAL[pal], .8 - j * .14) : ramp(PAL[pal], (k % 3 + 3) % 3 / 3 * .4 + .6)); }
+        for (let j = 9; j >= 0; j--) put(textShape(label, z, {line: 6}), X - dir * j * 6, Y - j * 4, rampRGB(PAL[pal], j ? .85 - j * .085 : (k % 3 + 3) % 3 / 3 * .4 + .6));
       }
+      flush(x);
     });
     const n = num(Math.round(f.names.count * ease(at(s, .6, 1.5)))), full = fit(x, num(f.names.count), 620, 270, 900, true); setFont(x, full, 900, true); solidText(x, n, 106, 890, 30);
     const X = 160 + x.measureText(num(f.names.count)).width; rise(x, t('card.names'), X, 830, s, 1, {size: 56, max: 1800 - X});
@@ -254,20 +258,22 @@ export function buildCards(d) {
     for (let j = 15; j >= 0; j--) {            // back through the years
       const y = base + j; if (y > d.year) continue;
       const q = Math.max(0, j - part), k = .86 ** q, X = 116 + q * 62 + Math.sin(q * .5 + T * .5) * q * 9, Y = 700 - 480 * (1 - .84 ** q) - q * 6;
-      x.globalAlpha = j === 0 ? 1 - part * .8 : 1; setFont(x, 440 * k, 900, true); x.textAlign = 'left'; x.lineJoin = 'round'; x.lineWidth = 14 * k; x.strokeStyle = INK; x.strokeText(String(y), X, Y); text(x, String(y), X, Y, j ? ramp(PAL.dawn, .95 - q / 15) : WHITE); x.globalAlpha = 1;
+      put(textShape(String(y), 440, {line: 12}), X, Y, j ? rampRGB(PAL.dawn, .95 - q / 15) : WHITE_RGB, {sx: k, alpha: j === 0 ? 1 - part * .8 : 1, lit: j ? 1 : 0});
     }
+    flush(x);
     burst(x, 800, 560, s - 2.8, PAL.dawn, 34);
     if (s > 2.4) { const n = named(x, f.oldest.name, 1650, 110, 50, 900); x.globalAlpha = ease((s - 2.4) / .6); text(x, n, 112, 865); x.globalAlpha = 1; }
     rise(x, t('card.oldest', {a: day(f.oldest.date)}), 116, 965, s, 2.8, {size: 48, max: 1215});
   }, {time: 9.5});
   if (f?.folder) add(() => `${f.folder.name}. ${t('card.folder', {n: num(f.folder.count)})}`, (x, T, s) => {
     const X = 1360, Y = 560, e = spring(s * .9), loop = s > 90 ? .55 : T;
-    placed(x, X, Y, 0, Math.max(0, e), () => { x.beginPath(); x.roundRect(-330, -210, 260, 120, 26); x.roundRect(-330, -160, 660, 440, 30); x.fillStyle = PAL.sunset[2]; x.fill(); x.lineWidth = 8; x.strokeStyle = INK; x.stroke(); });
+    placed(x, X, Y, 0, Math.max(0, e), () => { x.beginPath(); x.roundRect(-330, -210, 260, 120, 26); x.roundRect(-330, -160, 660, 440, 30); x.fillStyle = sheen(x, PAL.sunset, .55, -210, 280); x.fill(); x.lineWidth = 8; x.strokeStyle = INK; x.stroke(); });
     if (s > .7) for (let i = 0; i < 12; i++) { // it spits out windows without stopping
       const life = (loop * .32 + i / 12) % 1; if (s < 90 && s - .7 < life * 3) continue;
-      echo(life, 7, .012, (v, k) => placed(x, X + (rnd(i) - .5) * 900 * v, Y - 60 - 2100 * v + 2100 * v * v, (rnd(i, 1) - .5) * 5 * v, .5 + v * .6, () => pane(x, 170, 120, k === 1 ? ramp(PAL.lagoon, .4 + .6 * rnd(i, 2)) : ramp(PAL.lagoon, k * .5))));
+      echo(life, 7, .012, (v, k) => put(paneShape(170, 120), X + (rnd(i) - .5) * 900 * v, Y - 60 - 2100 * v + 2100 * v * v, rampRGB(PAL.lagoon, k === 1 ? .4 + .6 * rnd(i, 2) : k * .5), {angle: (rnd(i, 1) - .5) * 5 * v, sx: .5 + v * .6}));
     }
-    placed(x, X, Y + 280, 0, Math.max(0, e), () => { const open = Math.sin(T * 2) * .04 + .12; x.transform(1, 0, -open * 1.4, 1, 0, 0); x.beginPath(); x.roundRect(-330, -370, 660, 370, 30); x.fillStyle = PAL.sunset[3]; x.fill(); x.lineWidth = 8; x.strokeStyle = INK; x.stroke(); });
+    flush(x);
+    placed(x, X, Y + 280, 0, Math.max(0, e), () => { const open = Math.sin(T * 2) * .04 + .12; x.transform(1, 0, -open * 1.4, 1, 0, 0); x.beginPath(); x.roundRect(-330, -370, 660, 370, 30); x.fillStyle = sheen(x, PAL.sunset, .8, -370, 0); x.fill(); x.lineWidth = 8; x.strokeStyle = INK; x.stroke(); });
     const name = named(x, f.folder.name, 860, 260, 64, 900, true);
     hero(x, name, 106, 690, 860, 260, PAL.sunset, slide(T), s, {how: 'above', delay: .8, n: 34});
     rise(x, t('card.folder', {n: num(f.folder.count)}), 116, 810, s, 1.6, {size: 50, max: 860});
@@ -294,8 +300,9 @@ export function buildCards(d) {
       const n = Math.min(w.distinct, 500), g = ease(at(s, .3, 2.6)), z = Math.max(5, 210 / Math.sqrt(n));
       for (let i = n - 1; i >= 0; i--) {       // one planet per site
         const r = 440 * Math.sqrt((i + .5) / n), spin = T * .1 + (1 - g) * 9 / (1 + i / n * 3);
-        echo(g < 1 ? 1 : 0, g < 1 ? 3 : 0, .1, (v, k) => { const a = i * 2.39996 + spin + (k === 1 ? 0 : (1 - k) * .25 * (1 - g) * 4); disc(x, 1330 + Math.cos(a) * r * 1.1 * g, 480 + Math.sin(a) * r * .92 * g, z * (k === 1 ? 1 : k * .7) * (.8 + .3 * Math.sin(T * 2 - r * .02)), i ? ramp(PAL.rainbow, k === 1 ? i / n : i / n * k) : WHITE); });
+        echo(g < 1 ? 1 : 0, g < 1 ? 3 : 0, .1, (v, k) => { const a = i * 2.39996 + spin + (k === 1 ? 0 : (1 - k) * .25 * (1 - g) * 4); put(discShape(40, 0), 1330 + Math.cos(a) * r * 1.1 * g, 480 + Math.sin(a) * r * .92 * g, i ? rampRGB(PAL.rainbow, k === 1 ? i / n : i / n * k) : WHITE_RGB, {sx: z / 40 * (k === 1 ? 1 : k * .7) * (.8 + .3 * Math.sin(T * 2 - r * .02))}); });
       }
+      flush(x);
       const v = num(Math.round(w.distinct * g)); fit(x, num(w.distinct), 860, 430, 900, true); solidText(x, v, 106, 780, 34);
       fit(x, t('card.distinct'), 1400, 58, 700); x.globalAlpha = ease((s - .8) / .6); solidText(x, t('card.distinct'), 116, 895, 14); x.globalAlpha = 1; rise(x, t('card.distinctSub', {n: num(w.visits)}), 116, 970, s, 1.2, {size: 42, max: 1215, weight: 600, color: SOFT});
     });
@@ -305,7 +312,8 @@ export function buildCards(d) {
         const e = ease(at(s, .1, 2));          // the sun climbs while the moon comes down
         for (const side of [0, 1]) for (let j = 26; j >= 0; j--) {
           const v = e - j * .02 * e, X = side ? mix(1980, 1430, v) + Math.sin(j * .2 + T * .5) * j * 3 : mix(-60, 490, v) + Math.sin(j * .2 + T * .5) * j * 3, Y = side ? mix(-240, 370, v) : mix(1200, 370, v), r = 190 - j * 3;
-          disc(x, X, Y, r + 4, INK); disc(x, X, Y, r, ramp(side ? PAL.lagoon : PAL.dawn, .95 - j / 28));
+          put(discShape(190), X, Y, rampRGB(side ? PAL.lagoon : PAL.dawn, .95 - j / 28), {sx: r / 190});
+          if (!j) flush(x);
           if (!j) { if (side) { disc(x, X, Y, r, WHITE); disc(x, X + 75, Y - 40, r * .86, INK); } else { x.lineCap = 'round'; for (let i = 0; i < 12; i++) { const a = i / 12 * TAU + T * .25; x.lineWidth = 20; x.strokeStyle = PAL.dawn[3]; x.beginPath(); x.moveTo(X + Math.cos(a) * 225, Y + Math.sin(a) * 225); x.lineTo(X + Math.cos(a) * 268, Y + Math.sin(a) * 268); x.stroke(); } disc(x, X, Y, r, PAL.dawn[3]); } }
         }
         const label = (host, X, delay, pal) => { const u = s - delay; if (u <= 0) return; const n = named(x, host, 800, 130, 46, 900); echo(u, u < 1 ? 8 : 0, .03, (v, k) => { x.textAlign = 'center'; x.lineWidth = 10; x.strokeStyle = INK; x.strokeText(n, X, 800 + 500 * (1 - spring(v))); text(x, n, X, 800 + 500 * (1 - spring(v)), k === 1 ? WHITE : ramp(pal, k), 'center'); }); };
@@ -314,11 +322,13 @@ export function buildCards(d) {
       });
     }
     if (w.crush) add(() => `${t('card.crush')}: ${w.crush.host}. ${t('card.crushSub', {n: num(w.crush.count), a: dayMonth(w.crush.first), b: dayMonth(w.crush.last)})}`, (x, T, s) => {
-      const beat = 1 + .09 * Math.max(0, Math.sin(T * 5)) ** 6, heart = r => { x.beginPath(); x.moveTo(0, r * .95); x.bezierCurveTo(-r * 1.7, -r * .1, -r * .95, -r * 1.25, 0, -r * .45); x.bezierCurveTo(r * .95, -r * 1.25, r * 1.7, -r * .1, 0, r * .95); x.closePath(); };
+      const beat = 1 + .09 * Math.max(0, Math.sin(T * 5)) ** 6, love = pathShape('heart', [-420, -340, 840, 640], x => { const r = 290; x.beginPath(); x.moveTo(0, r * .95); x.bezierCurveTo(-r * 1.7, -r * .1, -r * .95, -r * 1.25, 0, -r * .45); x.bezierCurveTo(r * .95, -r * 1.25, r * 1.7, -r * .1, 0, r * .95); x.closePath(); }, 9);
       for (let j = 30; j >= 0; j--) {
         const e = spring((s - .1 - (30 - j) * .012) * .8), q = j / 30, X = 1130 + q * 620 + Math.sin(q * 4 + T * .7) * q * 90, Y = 475 - q * 330 + Math.sin(q * 5 + T * .5) * q * 60;
-        placed(x, X, Y, Math.sin(q * 3 + T * .6) * q * .5, Math.max(0, e) * (1 - q * .55) * (j ? 1 : beat), () => { heart(290); x.lineJoin = 'round'; x.lineWidth = 9; x.strokeStyle = INK; x.stroke(); x.fillStyle = j ? ramp(PAL.candy, 1 - q) : '#ff3fa4'; x.fill(); });
+        put(love, X, Y, j ? rampRGB(PAL.candy, 1 - q) : [1, .247, .643], {angle: Math.sin(q * 3 + T * .6) * q * .5, sx: Math.max(0, e) * (1 - q * .55) * (j ? 1 : beat)});
       }
+      flush(x);
+
       burst(x, 1130, 475, s - .7, PAL.candy, 26);
       rise(x, t('card.crush'), 116, 170, s, .5, {size: 50, max: 900});
       if (s > .8) { const n = named(x, w.crush.host, 1680, 210, 60, 900, true); const z = parseFloat(x.font.match(/([\d.]+)px/)[1]); letters(x, n, 106, 850, z, PAL.candy, s - .8, {how: 'below', gap: .04}); }
@@ -334,7 +344,7 @@ export function buildCards(d) {
     for (const side of [0, 1]) for (let j = 0; j < 23; j++) { // two walls of windows push each other
       const reach = ease(at(s, 0, clash)) ** 3, edge = side ? mix(1980, line, reach) : mix(-60, line, reach);
       const lo = side ? edge + j * 40 : -80, hi = side ? 2000 : edge - j * 40; if (hi <= lo) continue;
-      x.beginPath(); x.roundRect(lo, 150 + Math.sin(j * .4 + T * 1.2 + side) * 14, hi - lo, 520, 26); x.fillStyle = ramp(side ? PAL.lagoon : PAL.sunset, .95 - j / 24 * .8); x.fill(); x.lineWidth = 5; x.strokeStyle = INK; x.stroke();
+      x.beginPath(); x.roundRect(lo, 150 + Math.sin(j * .4 + T * 1.2 + side) * 14, hi - lo, 520, 26); x.fillStyle = sheen(x, side ? PAL.lagoon : PAL.sunset, .95 - j / 24 * .8, 150, 670); x.fill(); x.lineWidth = 5; x.strokeStyle = INK; x.stroke();
     }
     burst(x, line, 410, s - clash, PAL.rainbow, 54, 1.3);
     const e = at(s, clash, 1.6);
@@ -350,7 +360,8 @@ export function buildCards(d) {
       const u = s - .7 - i * .5, X = 116 + step * (i + .5), pal = PAL[pals[i]], R = Math.min(150, step * .43); if (u <= 0) return;
       echo(u, u < 1 ? 7 : 0, .03, (v, k) => {  // each medal spins down and lands
         const e = bounce(v / 1), turn = v > 1.6 ? 1 : Math.cos((1.6 - v) * 9), Y = 540 - 950 * (1 - e) + Math.sin(T * 1.6 + i) * 8 * at(v, 1.6, .5);
-        for (let j = k === 1 ? 7 : 0; j >= 0; j--) placed(x, X + j * 6 * at(v, 1, .8), Y - j * 9 * at(v, 1, .8), 0, 1, () => { x.scale(Math.max(.06, Math.abs(turn)), 1); disc(x, 0, 0, R + 4, INK); disc(x, 0, 0, R, j ? ramp(pal, .9 - j * .11) : k === 1 ? WHITE : ramp(pal, k)); });
+        for (let j = k === 1 ? 7 : 0; j >= 0; j--) put(discShape(R), X + j * 6 * at(v, 1, .8), Y - j * 9 * at(v, 1, .8), j ? rampRGB(pal, .9 - j * .11) : k === 1 ? WHITE_RGB : rampRGB(pal, k), {sx: Math.max(.06, Math.abs(turn)), sy: 1, lit: k === 1 && !j ? .3 : 1});
+        if (k === 1) flush(x);
         if (k === 1 && Math.abs(turn) > .2) placed(x, X, Y, 0, 1, () => { x.scale(Math.abs(turn), 1); x.beginPath(); x.arc(0, 0, R * .86, 0, TAU); x.lineWidth = 8; x.strokeStyle = ramp(pal, .55); x.stroke(); const v = b.key === 'heavy' ? size(b.value) : num(b.value), z = fit(x, v, R * 1.4, 100, 900); text(x, v, 0, z * .36, INK, 'center'); });
       });
       burst(x, X, 660, u - .42, pal, 14, .6);
@@ -385,7 +396,7 @@ function title(x, T, s, small, big, pal) {
   const n = 15, move = (T * .55) % 1, e = ease(s / .8);
   for (let j = n; j >= 0; j--) {
     const q = (j - move) / n, k = .74 + 2.6 * Math.max(0, q) ** 1.6; if (q < 0) continue;
-    placed(x, 960 + Math.sin(q * 3 + T * .8) * q * 190, 540 + Math.cos(q * 3 + T * .6) * q * 90, Math.sin(q * 2.4 + T * .5) * q * .3 * e, mix(6, k, e), () => { x.beginPath(); x.roundRect(-900, -470, 1800, 940, 44); x.fillStyle = ramp(pal, 1 - q); x.fill(); x.lineWidth = 7; x.strokeStyle = INK; x.stroke(); });
+    placed(x, 960 + Math.sin(q * 3 + T * .8) * q * 190, 540 + Math.cos(q * 3 + T * .6) * q * 90, Math.sin(q * 2.4 + T * .5) * q * .3 * e, mix(6, k, e), () => { x.beginPath(); x.roundRect(-900, -470, 1800, 940, 44); x.fillStyle = sheen(x, pal, 1 - q, -470, 470); x.fill(); x.lineWidth = 7; x.strokeStyle = INK; x.stroke(); });
   }
   placed(x, 960, 540, 0, mix(4, 1, e), () => { x.beginPath(); x.roundRect(-660, -345, 1320, 690, 36); x.fillStyle = INK; x.fill(); });
   const z = fit(x, big, 1180, 260, 900, true), wide = x.measureText(big).width;

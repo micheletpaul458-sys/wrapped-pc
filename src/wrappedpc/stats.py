@@ -18,11 +18,13 @@ MORNING = (5, 6, 7, 8)
 FORENOON = (5, 6, 7, 8, 9, 10, 11)
 DAYS = 366 if YEAR % 4 == 0 else 365
 
-SCREENSHOT = re.compile(r"^(screen ?shot|capture d.?[ée]cran|capture ?(\(?\d+\)?)?\.)")
+# File names as Windows, macOS and the usual tools write them in the seven languages.
+SCREENSHOT = re.compile(r"^(screen ?shot|schermata|schermafbeelding|schermopname|bildschirmfoto|captura de (pantalla|tela|ecr[ãa])"
+                        r"|capture d.?[ée]cran|capture ?(\(?\d+\)?)?\.)")
 NAME_MARKS = {
     "final": re.compile(r"(?<![^\W_])final(e|s|es)?(?![^\W_])"),
     "version": re.compile(r"(?<![^\W_])v ?\d{1,3}(?![^\W_])"),
-    "copy": re.compile(r"\(\d{1,3}\)(?=\.[^.]*$|$)|(?<![^\W_])(copie|copy)(?![^\W_])"),
+    "copy": re.compile(r"\(\d{1,3}\)(?=\.[^.]*$|$)|(?<![^\W_])(copie|copy|copia|c[óo]pia|kopie)(?![^\W_])"),
 }
 
 

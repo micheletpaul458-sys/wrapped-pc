@@ -1,5 +1,7 @@
 // The visual identity: things leave a trail of themselves, like a frozen window dragged across a screen.
-export const INK = '#07070b', WHITE = '#fffaf0', SOFT = '#cfcac0';
+import {INK, put, flush} from './stamp.js';
+export {INK, put, flush};
+export const WHITE = '#fffaf0', SOFT = '#cfcac0';
 export const PAL = {
   sunset: ['#1b2bff', '#8a2bff', '#ff2e88', '#ff7a2f', '#ffd84a'],
   lagoon: ['#0a4a86', '#0077ff', '#19d3ff', '#5df5c4', '#d9ff6a'],
@@ -17,24 +19,80 @@ export const getDetail = () => detail;
 export const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 export const ease = v => 1 - (1 - clamp(v)) ** 4;
 export const mix = (a, b, k) => a + (b - a) * k;
-const rgb = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
-export function ramp(colors, k) {
-  k = clamp(k) * (colors.length - 1);
-  const i = Math.min(colors.length - 2, Math.floor(k)), a = rgb(colors[i]), b = rgb(colors[i + 1]);
-  return `rgb(${a.map((v, j) => Math.round(mix(v, b[j], k - i))).join()})`;
+// Every palette is worked out once, as 256 steps.
+const tables = new Map();
+let used = new Map();
+const table = colors => {
+  let found = tables.get(colors);
+  if (!found) {
+    const stops = colors.map(c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255)), rgb = [], css = [];
+    for (let j = 0; j < 256; j++) {
+      const k = j / 255 * (stops.length - 1), i = Math.min(stops.length - 2, Math.floor(k)), c = stops[i].map((v, n) => mix(v, stops[i + 1][n], k - i));
+      rgb.push(c); css.push(`rgb(${c.map(v => Math.round(v * 255)).join()})`);
+    }
+    tables.set(colors, found = {rgb, css});
+  }
+  used.set(colors, (used.get(colors) || 0) + 1);
+  return found;
+};
+export const ramp = (colors, k) => table(colors).css[Math.round(clamp(k) * 255)];
+export const rampRGB = (colors, k) => table(colors).rgb[Math.round(clamp(k) * 255)];
+export const WHITE_RGB = [1, .98, .941];
+/** The palette most used since the last call. */
+export function dominant() {
+  let best = null, most = 0;
+  for (const [pal, n] of used) if (n > most) { best = pal; most = n; }
+  used = new Map();
+  return best;
+}
+/** Vertical shine for large flat areas; plain colour on slower computers. */
+export function sheen(x, pal, k, top, bottom) {
+  if (detail < 1) return ramp(pal, k);
+  const g = x.createLinearGradient(0, top, 0, bottom);
+  g.addColorStop(0, ramp(pal, k + .1)); g.addColorStop(.45, ramp(pal, k)); g.addColorStop(1, ramp(pal, k - .16));
+  return g;
 }
 
 export const setFont = (x, size, weight = 600, wide = false) => {
   // Written inside `font` because Safari's engine, used on Macs, has no `fontStretch`.
   x.font = `${weight} ${wide ? 'extra-expanded ' : ''}${size}px Anybody, sans-serif`;
 };
+const ruler = document.createElement('canvas').getContext('2d'), widths = new Map();
+/** Width of a text; each text is measured once. */
+export function measure(s, size, weight = 600, wide = false) {
+  const key = `${weight}${wide}${s}`;
+  if (!widths.has(key)) { if (widths.size > 3000) widths.clear(); setFont(ruler, 200, weight, wide); widths.set(key, ruler.measureText(s).width / 200); }
+  return widths.get(key) * size;
+}
 /** Largest size up to `size` at which `s` fits in `max`; leaves the font set. */
 export function fit(x, s, max, size, weight = 600, wide = false) {
+  const w = measure(s, size, weight, wide);
+  if (w > max) size *= max / w;
   setFont(x, size, weight, wide);
-  const w = x.measureText(s).width;
-  if (w > max) setFont(x, size *= max / w, weight, wide);
   return size;
 }
+
+// ---------- shapes to stamp
+const shapes = new Map();
+const shape = (key, make) => { let f = shapes.get(key); if (!f) { if (shapes.size > 600) shapes.clear(); shapes.set(key, f = {key, ...make()}); } return f; };
+const filled = (path, line) => (x, body, ink) => { path(x); if (line) { x.lineWidth = line; x.strokeStyle = ink; x.stroke(); } x.fillStyle = body; x.fill(); };
+/** Text whose baseline starts at the origin, or is centred on it. */
+export const textShape = (s, size, {weight = 900, wide = true, line = 5, centred = false} = {}) => shape(`t${s}|${size.toFixed(1)}|${weight}${wide}${line}${centred}`, () => {
+  const w = measure(s, size, weight, wide), left = centred ? -w / 2 : 0, pad = line + size * .06;
+  return {box: [left - pad, -size * 1.08, w + pad * 2, size * 1.42], paint(x, body, ink) {
+    setFont(x, size, weight, wide); x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.lineWidth = line; x.strokeStyle = ink; x.strokeText(s, left, 0); x.fillStyle = body; x.fillText(s, left, 0);
+  }};
+});
+export const discShape = (r, line = 8) => shape(`d${r}|${line}`, () => ({box: [-r - line, -r - line, 2 * (r + line), 2 * (r + line)], paint: filled(x => { x.beginPath(); x.arc(0, 0, r, 0, TAU); }, line)}));
+export const tileShape = (w, h, r, line = 5) => shape(`r${w.toFixed(1)}|${h}|${r}|${line}`, () => ({box: [-w / 2 - line, -h / 2 - line, w + 2 * line, h + 2 * line], paint: filled(x => { x.beginPath(); x.roundRect(-w / 2, -h / 2, w, h, r); }, line)}));
+/** A small computer window. */
+export const paneShape = (w, h) => shape(`p${w}|${h}`, () => ({box: [-w / 2 - 6, -h / 2 - 6, w + 12, h + 12], paint(x, body, ink) {
+  filled(x => { x.beginPath(); x.roundRect(-w / 2, -h / 2, w, h, Math.min(20, w * .1)); }, 6)(x, body, ink);
+  x.lineWidth = Math.min(8, 3 + w * .008); x.beginPath(); x.moveTo(-w / 2, -h / 2 + h * .22); x.lineTo(w / 2, -h / 2 + h * .22); x.stroke();
+  for (let i = 0; i < 2; i++) disc(x, -w / 2 + h * (.13 + i * .13), -h / 2 + h * .11, h * .038, ink);
+}}));
+export const pathShape = (key, box, path, line = 7) => shape(key, () => ({box, paint: filled(path, line)}));
+
 export function text(x, s, X, Y, color = WHITE, align = 'left') {
   x.textAlign = align; x.textBaseline = 'alphabetic'; x.fillStyle = color; x.fillText(s, X, Y);
 }
@@ -46,16 +104,14 @@ export function solidText(x, s, X, Y, outline = 12, align = 'left') {
 export const disc = (x, X, Y, r, c) => { x.fillStyle = c; x.beginPath(); x.arc(X, Y, Math.max(0, r), 0, TAU); x.fill(); };
 
 /** `path(q)` gives [dx, dy, scale, angle] of the copy at distance q (0 = front, 1 = oldest). */
-export function trail(x, s, X, Y, size, pal, path, {n = 54, wide = true, weight = 900, front = true} = {}) {
+export function trail(x, s, X, Y, size, pal, path, {n = 66, wide = true, weight = 900, front = true} = {}) {
   n = Math.round(n * detail);
-  setFont(x, size, weight, wide);
-  x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.lineJoin = 'round'; x.strokeStyle = INK;
+  const word = textShape(s, size, {weight, wide, line: 4});
   for (let i = 0; i < n; i++) {
     const k = i / n, [dx, dy, scale, angle = 0] = path(1 - k);
-    x.save(); x.translate(X + dx, Y + dy); x.scale(scale, scale); x.rotate(angle);
-    x.lineWidth = 5 / scale; x.strokeText(s, 0, 0);
-    x.fillStyle = ramp(pal, k ** 1.15); x.fillText(s, 0, 0); x.restore();
+    put(word, X + dx, Y + dy, rampRGB(pal, k ** 1.15), {angle, sx: scale});
   }
+  flush(x); setFont(x, size, weight, wide);
   if (front) solidText(x, s, X, Y, Math.min(12, size * .06));
 }
 /** Short stacked shadow for the figures of the summary. */
@@ -70,33 +126,30 @@ export function stack(x, s, X, Y, max, size, pal, depth = 9) {
 }
 
 /** Mouse pointer whose tip is at the origin of the shape, turned by `angle` (0 = usual, up-left). */
-export function pointer(x, X, Y, size, angle, color) {
-  x.save(); x.translate(X, Y); x.rotate(angle); x.scale(size / 20, size / 20);
-  x.beginPath();
-  [[0, 0], [0, 18.4], [4.3, 14.3], [7, 20.6], [10.2, 19.2], [7.5, 13], [13.4, 13]].forEach((p, i) => x[i ? 'lineTo' : 'moveTo'](...p));
-  x.closePath(); x.lineJoin = 'round'; x.lineWidth = 2.6; x.strokeStyle = INK; x.stroke(); x.fillStyle = color; x.fill(); x.restore();
-}
+const ARROW = [[0, 0], [0, 18.4], [4.3, 14.3], [7, 20.6], [10.2, 19.2], [7.5, 13], [13.4, 13]];
+export const pointerShape = size => { const k = size / 20; return pathShape(`a${Math.round(size)}`, [-3 * k, -3 * k, 20 * k, 27 * k], x => { x.beginPath(); ARROW.forEach(([a, b], i) => x[i ? 'lineTo' : 'moveTo'](a * k, b * k)); x.closePath(); }, 2.6 * k); };
+const hex = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255);
+export function pointer(x, X, Y, size, angle, color) { put(pointerShape(size), X, Y, hex(color), {angle, lit: .8}); flush(x); }
 const DOWN = Math.PI + .40;  // the pointer aims straight down: a beak
 
-const round = (x, X, Y, r) => { x.beginPath(); x.arc(X, Y, r, 0, TAU); };
-const almond = slant => (x, X, Y, r, side) => {
-  x.save(); x.translate(X, Y); x.rotate(side * -slant);
-  x.beginPath(); x.moveTo(-r * 1.15, 0); x.quadraticCurveTo(0, -r * 1.55, r * 1.15, 0); x.quadraticCurveTo(0, r * 1.35, -r * 1.15, 0);
-  x.closePath(); x.restore();
-};
-const oval = (x, X, Y, r, side) => { x.beginPath(); x.ellipse(X, Y, r * .82, r * 1.12, side * -.22, 0, TAU); };
+// Each eye outline is a path of radius 1.
+const round = {key: 'round', path: x => { x.beginPath(); x.arc(0, 0, 1, 0, TAU); }};
+const almond = slant => ({key: `almond${slant}`, path: (x, side) => {
+  const c = Math.cos(side * -slant), s = Math.sin(side * -slant), at = (a, b) => [a * c - b * s, a * s + b * c];
+  x.beginPath(); x.moveTo(...at(-1.15, 0)); x.quadraticCurveTo(...at(0, -1.55), ...at(1.15, 0)); x.quadraticCurveTo(...at(0, 1.35), ...at(-1.15, 0)); x.closePath();
+}});
+const oval = {key: 'oval', path: (x, side) => { x.beginPath(); x.ellipse(0, 0, .82, 1.12, side * -.22, 0, TAU); }};
+const eyeShape = (form, r, side, line) => shape(`e${form.key}|${Math.round(r)}|${side}|${line}`, () => ({box: [-r * 1.3 - line, -r * 1.3 - line, 2 * (r * 1.3 + line), 2 * (r * 1.3 + line)], paint(x, body, ink) {
+  x.save(); x.scale(r, r); form.path(x, side); x.lineWidth = line / r; x.strokeStyle = ink; x.stroke(); x.fillStyle = body; x.fill(); x.restore();
+}}));
 
 function eyes(x, cx, cy, R, pal, path, {shape = round, gap = 1.02, n = 28} = {}) {
-  x.lineJoin = 'round';
-  for (let i = 0; i <= n; i++) {
-    const k = i / n;
-    for (const s of [-1, 1]) {
-      const [dx, dy, scale] = path(1 - k, s);
-      shape(x, cx + s * R * gap + dx * R, cy + dy * R, R * scale, s);
-      x.lineWidth = i === n ? 12 : 7; x.strokeStyle = INK; x.stroke();
-      x.fillStyle = i === n ? WHITE : ramp(pal, k); x.fill();
-    }
+  n = Math.round(n * 1.25);
+  for (let i = 0; i <= n; i++) for (const s of [-1, 1]) {
+    const k = i / n, [dx, dy, scale] = path(1 - k, s), front = i === n;
+    put(eyeShape(shape, R, s, front ? 12 : 7), cx + s * R * gap + dx * R, cy + dy * R, front ? WHITE_RGB : rampRGB(pal, k), {sx: scale, lit: front ? .25 : 1});
   }
+  flush(x);
 }
 function pupils(x, cx, cy, R, gap, size, look, {slit = false} = {}) {
   for (const s of [-1, 1]) {
@@ -107,6 +160,7 @@ function pupils(x, cx, cy, R, gap, size, look, {slit = false} = {}) {
   }
 }
 
+const TURNED = PAL.rainbow.map((_, k) => PAL.rainbow.map((_, i) => PAL.rainbow[(i + k) % PAL.rainbow.length]));
 /** The seven profiles share one anatomy: two trailing eyes and a mouse pointer. */
 const FACES = {
   owl(x, cx, cy, R, t, g) {
@@ -168,12 +222,12 @@ const FACES = {
       }
     }
     eyes(x, cx, cy, R, PAL.sunset, (q, s) => [s * q * .25 * g, -q * .7 * g, 1 - q * .4], {shape: oval, gap: .98, n: 18});
-    for (const s of [-1, 1]) { oval(x, cx + s * R * .98, cy + R * .1, R * .68, s); x.fillStyle = INK; x.fill(); disc(x, cx + s * R * .98 + R * .2, cy - R * .25, R * .17, WHITE); }
+    for (const s of [-1, 1]) { put(eyeShape(oval, R * .68, s, 0), cx + s * R * .98, cy + R * .1, [7 / 255, 7 / 255, 11 / 255], {lit: 0}); flush(x); disc(x, cx + s * R * .98 + R * .2, cy - R * .25, R * .17, WHITE); }
     pointer(x, cx - R * .10, cy + R * 1.5, R * .8, DOWN - .55, '#ff7a2f');
     x.save(); x.translate(cx * 2, 0); x.scale(-1, 1); pointer(x, cx - R * .10, cy + R * 1.5, R * .8, DOWN - .55, '#ff7a2f'); x.restore();
   },
   chameleon(x, cx, cy, R, t, g) {
-    const n = PAL.rainbow.length, turned = PAL.rainbow.map((_, i) => PAL.rainbow[(i + Math.floor(t * .25)) % n]);
+    const n = PAL.rainbow.length, turned = TURNED[Math.floor(t * .25) % n];
     eyes(x, cx, cy, R, turned, (q, s) => [Math.sin(q * 5 + t * .4) * q * .55 * g, (-q * 1.35) * g, 1 - q * .62], {n: 36});
     const look = s => s < 0 ? [Math.sin(t * .8) * .2 - .1, -.2] : [Math.cos(t * .6) * .2 + .1, .18];
     for (const s of [-1, 1]) for (let j = 0; j < 4; j++) {
@@ -197,7 +251,7 @@ export function columns(x, values, best, pal, X, Y, w, h, p, labels) {
   const max = Math.max(...values), step = w / values.length, gap = Math.min(14, step * .2);
   values.forEach((v, i) => {
     const hh = Math.max(6, v / max * h * ease(p * 1.4 - i / values.length * .4));
-    x.fillStyle = i === best ? WHITE : ramp(pal, .28 + .6 * i / values.length);
+    x.fillStyle = i === best ? WHITE : sheen(x, pal, .28 + .6 * i / values.length, Y - hh, Y);
     x.beginPath(); x.roundRect(X + i * step, Y - hh, step - gap, hh, 7); x.fill();
   });
   setFont(x, 30, 600);

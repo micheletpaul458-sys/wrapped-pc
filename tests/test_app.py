@@ -30,7 +30,7 @@ def call(app, path, body=b"{}", token=None, host=None, method="POST"):
 
 
 def test_language():
-    assert [system.pick_language(x) for x in ("fr_CA.UTF-8", "FR-fr", "en_US", "de", "", None)] == ["fr", "fr", "en", "en", "en", "en"]
+    assert [system.pick_language(x) for x in ("fr_CA.UTF-8", "FR-fr", "en_US", "de-AT", "pt_BR", "ja", "", None)] == ["fr", "fr", "en", "de", "pt", "en", "en", "en"]
 
 
 def test_only_this_program_can_ask(app):
@@ -77,16 +77,19 @@ def test_no_network_code():
         assert not re.findall(r"(?:https?:)?//[a-z0-9-]+\.[a-z]{2,}", f.read_text("utf-8")), f
 
 
-def test_every_text_exists_in_both_languages():
-    src = (ROOT / "web/i18n.js").read_text("utf-8")
-    fr, en = (json.loads(re.search(rf"export const {lang} = (\{{.*?\n\}});", src, re.S)[1]) for lang in ("fr", "en"))
-    assert fr.keys() == en.keys()
-    for k in fr:
-        assert set(re.findall(r"\{(\w+)\}", fr[k])) == set(re.findall(r"\{(\w+)\}", en[k])), k
-        assert fr[k].strip() and en[k].strip()
+def test_every_text_exists_in_every_language():
+    listed = re.findall(r"^  (\w\w): \{name:", (ROOT / "web/i18n.js").read_text("utf-8"), re.M)
+    assert sorted(listed) == sorted(system.LANGUAGES) == sorted(f.stem for f in ROOT.glob("web/lang/*.json"))
+    texts = {code: json.loads((ROOT / f"web/lang/{code}.json").read_text("utf-8")) for code in listed}
+    en = texts["en"]
+    for code, words in texts.items():
+        assert words.keys() == en.keys(), code
+        for k in en:
+            assert set(re.findall(r"\{(\w+)\}", words[k])) == set(re.findall(r"\{(\w+)\}", en[k])), (code, k)
+            assert words[k].strip(), (code, k)
     used = set(re.findall(r"\bt\('([\w.]+)'", "".join(f.read_text("utf-8") for f in ROOT.glob("web/*.js"))))
     used |= set(re.findall(r'data-t="([\w.]+)"', (ROOT / "web/index.html").read_text("utf-8")))
-    assert used <= fr.keys(), used - fr.keys()
+    assert used <= en.keys(), used - en.keys()
 
 
 def test_exported_picture_never_uses_a_file_or_folder_name():

@@ -13,8 +13,12 @@ WINDOWS_IDS = {"documents": "FDD39AD0-238F-46AF-ADB4-6C85480369C7", "pictures": 
 NAMES = {"documents": "Documents", "pictures": "Pictures", "desktop": "Desktop", "downloads": "Downloads"}
 
 
+LANGUAGES = ("en", "fr", "es", "pt", "de", "it", "nl")
+
+
 def pick_language(tag: str | None) -> str:
-    return "fr" if (tag or "").lower().startswith("fr") else "en"
+    code = (tag or "").lower()[:2]
+    return code if code in LANGUAGES else "en"
 
 
 def _system_tag() -> str | None:

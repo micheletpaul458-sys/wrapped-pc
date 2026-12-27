@@ -184,3 +184,13 @@ def test_badges_are_earned():
     f = d["files"]
     missing = [k for k in ("record", "streak", "pause", "latest", "halves", "bytes", "biggest", "shots", "names", "oldest", "folder", "topWeekday") if f[k] is None]
     assert not missing and d["web"]["crush"] and d["web"]["dayNight"]
+
+
+def test_names_in_other_languages():
+    s = Stats(NOW)
+    for name in ("Captura de pantalla 1.png", "Captura de Tela 2.png", "Bildschirmfoto 2026.png", "Schermata 3.png", "Schermafbeelding 4.png"):
+        s.add_file("images", at(), None, 10, name)
+    for name in ("carta - copia.docx", "Brief - Kopie.docx", "relatório - Cópia.docx"):
+        s.add_file("documents", at(), None, 10, name)
+    f = s.result()["files"]
+    assert f["shots"]["count"] == 5 and f["names"]["copy"] == 3
