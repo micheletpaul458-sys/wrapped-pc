@@ -1,5 +1,7 @@
 **Your 2026 on your computer, told in about thirty animated cards.** Free, no account, and nothing leaves your computer.
 
+**New in 1.0.1**: the pictures you share now show where to find the program.
+
 *[Version française plus bas](#user-content-francais)*
 
 ## Download
@@ -37,6 +39,8 @@ Browsers often keep only part of the year: the program shows the period it reall
 <a name="francais"></a>
 
 **Ton année 2026 sur ton ordinateur, racontée en une trentaine de cartes animées.** Gratuit, sans compte, et rien ne quitte ton ordinateur.
+
+**Nouveau dans la 1.0.1** : les images que tu partages indiquent maintenant où trouver le programme.
 
 ## Télécharger
 

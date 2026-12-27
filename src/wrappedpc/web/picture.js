@@ -48,10 +48,15 @@ export function drawSummary(x, d, {T = 1.2, showSite = false} = {}) {
     const Y = top + Math.ceil(stats.length / 2) * step;
     stack(x, named(x, site, 870, 100, 44, 900), 80, Y, 920, 100, PAL.candy); setFont(x, 38, 600); text(x, t('sum.site'), 80, Y + 54);
   }
-  setFont(x, 30, 600); text(x, 'Wrapped PC 2026', 80, 1862, SOFT);
-  if (d.demo) text(x, t('sum.demo'), 1000, 1862, SOFT, 'right');
+  signature(x, d);
 }
 
+/** The name of the program, and where to find it. */
+function signature(x, d) {
+  setFont(x, 30, 700); solidText(x, 'Wrapped PC 2026', 80, 1842, 10); if (d.demo) solidText(x, t('sum.demo'), 1000, 1842, 10, 'right');
+  setFont(x, 28, 600); x.textAlign = 'left'; x.lineWidth = 10; x.strokeStyle = INK; x.strokeText(HOME, 80, 1882); text(x, HOME, 80, 1882, SOFT);
+}
+const HOME = 'github.com/micheletpaul458-sys/wrapped-pc';
 const T = 1.2, DONE = 99;                // the drawings, once settled
 const files = n => `${num(n)} ${t(n === 1 ? 'sum.file' : 'sum.files')}`;
 const pages = n => t(n === 1 ? 'card.page' : 'card.pages', {n: num(n)});
@@ -164,6 +169,5 @@ export function drawPicture(x, key, d, {show = false} = {}) {
   last.forEach((s, i) => { fit(x, s, 920, 42, 600); x.lineWidth = 12; x.strokeStyle = INK; x.strokeText(s, 80, Y + 100 + under.length * 68 + i * 56); text(x, s, 80, Y + 100 + under.length * 68 + i * 56, SOFT); });
   foot?.(x);
   setFont(x, 48, 700); solidText(x, t('sum.title'), 80, 128, 14);
-  setFont(x, 30, 600); solidText(x, 'Wrapped PC 2026', 80, 1862, 10);
-  if (d.demo) solidText(x, t('sum.demo'), 1000, 1862, 10, 'right');
+  signature(x, d);
 }
