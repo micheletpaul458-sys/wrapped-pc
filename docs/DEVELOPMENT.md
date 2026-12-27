@@ -81,7 +81,8 @@ The variable `APP_VERSION` holds the tag name, or `dev` for a manual run.
 
 The files, a `SHA256SUMS.txt` and the text of `packaging/release-notes.md` are then attached to a **draft** release, which a
 person must review and publish. Running the workflow by hand from the Actions tab
-builds the files without creating any release: use it to try a build before tagging.
+only builds the files, unless a version is typed: it then prepares the same draft, and
+the tag is created when the draft is published.
 
 **Do not create a tag or a release without the owner's agreement.**
 
