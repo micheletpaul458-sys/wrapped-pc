@@ -79,7 +79,7 @@ PyInstaller, starts the packaged program once to check it, and must:
 
 The variable `APP_VERSION` holds the tag name, or `dev` for a manual run.
 
-The files and a `SHA256SUMS.txt` are then attached to a **draft** release, which a
+The files, a `SHA256SUMS.txt` and the text of `packaging/release-notes.md` are then attached to a **draft** release, which a
 person must review and publish. Running the workflow by hand from the Actions tab
 builds the files without creating any release: use it to try a build before tagging.
 

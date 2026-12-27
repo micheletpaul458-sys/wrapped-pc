@@ -112,6 +112,10 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
       - uses: actions/download-artifact@v8
         with:
           pattern: build-*
@@ -127,4 +131,4 @@ jobs:
           cd files
           sha256sum ./* > ../SHA256SUMS.txt
           mv ../SHA256SUMS.txt .
-          gh release create "$TAG" --draft --verify-tag --title "$TAG" --generate-notes ./*
+          gh release create "$TAG" --draft --verify-tag --title "Wrapped PC 2026 · $TAG" --notes-file ../packaging/release-notes.md ./*

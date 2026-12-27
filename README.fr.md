@@ -2,10 +2,9 @@
 
 [English](README.md) · **Français**
 
-> **Statut : en développement.** Aucune version n'est encore publiée.
-> « Wrapped PC 2026 » est un nom provisoire, qui peut changer.
-
 Ton année 2026 sur ton ordinateur, racontée en une trentaine de cartes animées. Tout est lu et calculé sur place. Rien n'est envoyé nulle part.
+
+**[Télécharger pour Windows ou Mac](https://github.com/micheletpaul458-sys/wrapped-pc/releases/latest)** · gratuit, sans compte, rien à installer avant
 
 ![Nombre de fichiers](assets/screenshots/files-fr.jpg)
 
@@ -39,7 +38,7 @@ Trois devinettes sont glissées en route. À la fin, un résumé s'enregistre en
 
 ## Installer
 
-Aucune version n'est encore publiée : les fichiers se fabriquent pour l'instant dans l'onglet **Actions** (voir le [guide](docs/DEVELOPMENT.md)). Pas besoin d'installer Python ni quoi que ce soit d'autre.
+Prends le fichier qui correspond à ton ordinateur dans la [dernière version](https://github.com/micheletpaul458-sys/wrapped-pc/releases/latest). Pas besoin d'installer Python ni quoi que ce soit d'autre.
 
 **Windows 10 ou 11** : télécharge `Wrapped-PC-2026-windows.exe` et double-clique dessus. Windows peut afficher un écran bleu « Windows a protégé votre ordinateur », car le programme n'est pas signé avec un certificat payant. Choisis **Informations complémentaires**, puis **Exécuter quand même**.
 
@@ -49,7 +48,7 @@ Aucune version n'est encore publiée : les fichiers se fabriquent pour l'instant
 
 1. Choisis les dossiers et navigateurs à lire, ou clique sur **Essayer la démo**.
 2. Regarde les cartes. Elles défilent toutes seules ; utilise les flèches à l'écran ou du clavier, ou un clic, et la barre d'espace pour la pause.
-3. Enregistre la dernière carte en image, si tu veux.
+3. Enregistre le résumé de fin, ou n'importe quelle carte avec **Partager**, en image si tu veux.
 
 Sept langues : français, anglais, espagnol, portugais du Brésil, allemand, italien et néerlandais. Le programme suit la langue de ton système, ou passe en anglais si elle n'est pas dans la liste. Le menu en haut à droite permet d'en changer à tout moment.
 
@@ -64,7 +63,7 @@ La musique et les sons suivent les animations, et le bouton à côté du menu le
 | **Jamais** | Les mots de passe, les cookies, le contenu des fichiers. Le programme refuse d'ouvrir les fichiers qui les contiennent. |
 | **Internet** | Le programme n'établit aucune connexion. Sa fenêtre ne peut parler qu'au programme lui-même, sur ton ordinateur. Les polices sont incluses. |
 | **Modifications** | Aucune. Le seul fichier créé est l'image que tu choisis d'enregistrer. |
-| **L'image** | Aucun nom de fichier ni de dossier : ils s'affichent seulement à l'écran. Ton site le plus visité n'apparaît que si tu coches la case. |
+| **L'image** | Aucun nom de fichier, de dossier ni de site, sauf si tu coches la case à côté de l'image. |
 
 ## Bon à savoir
 

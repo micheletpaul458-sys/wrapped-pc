@@ -1,6 +1,8 @@
 # Windows: one .exe file. macOS: one .app. Used by build.py.
 import os
+import re
 import sys
+from importlib.metadata import distributions
 from pathlib import Path
 
 ROOT = Path(SPECPATH).parent
@@ -11,8 +13,11 @@ from wrappedpc import APP_NAME, __version__
 TAG = os.environ.get("APP_VERSION", "dev")
 VERSION = TAG[1:] if TAG.startswith("v") else __version__
 MAC = sys.platform == "darwin"
+# the licences of the libraries included in the program go with it
+LICENSES = [(str(f.locate()), f"licenses/{d.name}") for d in distributions() for f in d.files or []
+            if re.match(r"(LICEN[CS]E|COPYING|NOTICE)", f.name, re.I) and f.suffix not in (".py", ".pyc") and f.locate().is_file()]
 a = Analysis([str(SRC / "wrappedpc/__main__.py")], pathex=[str(SRC)],
-             datas=[(str(SRC / "wrappedpc/web"), "wrappedpc/web"), (str(ROOT / "LICENSE"), ".")],
+             datas=[(str(SRC / "wrappedpc/web"), "wrappedpc/web"), (str(ROOT / "LICENSE"), "."), *LICENSES],
              excludes=["tkinter", "PIL", "pytest"])
 pyz = PYZ(a.pure)
 if MAC:

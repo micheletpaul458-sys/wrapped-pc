@@ -2,10 +2,9 @@
 
 **English** · [Français](README.fr.md)
 
-> **Status: in development.** No version has been released yet.
-> "Wrapped PC 2026" is a working title and may change.
-
 Your 2026 on your computer, told in about thirty animated cards. Everything is read and worked out on the spot. Nothing is sent anywhere.
+
+**[Download for Windows or Mac](https://github.com/micheletpaul458-sys/wrapped-pc/releases/latest)** · free, no account, nothing to install first
 
 ![Number of files](assets/screenshots/files-en.jpg)
 
@@ -39,7 +38,7 @@ Three guesses are slipped in along the way. At the end, a summary can be saved a
 
 ## Install
 
-No version has been released yet: for now, the files are built from the **Actions** tab (see the [guide](docs/DEVELOPMENT.md)). You do not need to install Python or anything else.
+Take the file for your computer from the [latest release](https://github.com/micheletpaul458-sys/wrapped-pc/releases/latest). You do not need to install Python or anything else.
 
 **Windows 10 or 11**: download `Wrapped-PC-2026-windows.exe` and double-click it. Windows may show a blue "Windows protected your PC" screen, because the program is not signed with a paid certificate. Choose **More info**, then **Run anyway**.
 
@@ -49,7 +48,7 @@ No version has been released yet: for now, the files are built from the **Action
 
 1. Choose the folders and browsers to read, or press **Try the demo**.
 2. Watch the cards. They move on by themselves; use the arrows, the arrow keys or a click, and the space bar to pause.
-3. Save the last card as a picture, if you like.
+3. Save the summary at the end, or any card with **Share**, as a picture if you like.
 
 Seven languages: English, French, Spanish, Brazilian Portuguese, German, Italian and Dutch. The program follows your system's language, or uses English if it is not in the list. The menu at the top right changes it at any time.
 
@@ -64,7 +63,7 @@ Music and sounds follow the animations, and the button next to the menu turns th
 | **Never** | Passwords, cookies, file contents. The program refuses to open the files that hold them. |
 | **Internet** | The program makes no connection. Its window can only talk to the program itself, on your computer. Fonts are included. |
 | **Changes** | None. The only file created is the picture you choose to save. |
-| **The picture** | No file or folder names: they only appear on screen. Your most visited site appears only if you tick the box. |
+| **The picture** | No file, folder or site names, unless you tick the box shown next to the picture. |
 
 ## Good to know
 

@@ -4,7 +4,7 @@
 
 ## Supported versions
 
-No version has been released yet.
+Only the [latest release](https://github.com/micheletpaul458-sys/wrapped-pc/releases/latest) gets fixes.
 
 ## Reporting a problem
 
